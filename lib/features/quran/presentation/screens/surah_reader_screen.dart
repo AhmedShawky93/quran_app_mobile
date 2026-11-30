@@ -1,25 +1,38 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:quran_app_mobile/core/di/service_locator.dart';
-import 'package:quran_app_mobile/core/theme/app_theme.dart';
-import 'package:quran_app_mobile/core/network/audio_player_service.dart';
-import 'package:quran_app_mobile/features/quran/domain/entities/surah.dart';
-import 'package:quran_app_mobile/features/quran/domain/entities/verse.dart';
-import 'package:quran_app_mobile/features/quran/presentation/bloc/verse_cubit.dart';
-import 'package:quran_app_mobile/features/quran/presentation/bloc/verse_state.dart';
-import 'package:quran_app_mobile/features/quran/presentation/bloc/tafsir_cubit.dart';
-import 'package:quran_app_mobile/features/quran/presentation/bloc/bookmark_cubit.dart';
-import 'package:quran_app_mobile/features/quran/presentation/bloc/bookmark_state.dart';
-import 'package:quran_app_mobile/features/auth/presentation/bloc/auth_cubit.dart';
-import 'package:quran_app_mobile/features/auth/presentation/bloc/auth_state.dart';
-import 'package:quran_app_mobile/features/quran/presentation/bloc/reading_progress_cubit.dart';
-import 'package:quran_app_mobile/features/quran/presentation/widgets/tafsir_display_widget.dart';
+import 'package:share_plus/share_plus.dart';
+import '../../../../core/di/service_locator.dart';
+import '../../../../core/theme/app_theme.dart';
+import '../../../../core/theme/theme_cubit.dart';
+import '../../domain/entities/surah.dart';
+import '../../domain/entities/verse.dart';
+import '../bloc/surah_cubit.dart';
+import '../bloc/surah_state.dart';
+import '../bloc/verse_cubit.dart';
+import '../bloc/verse_state.dart';
+import '../bloc/tafsir_cubit.dart';
+import '../bloc/bookmark_cubit.dart';
+import '../bloc/bookmark_state.dart';
+import '../bloc/reading_progress_cubit.dart';
+import '../bloc/reading_progress_state.dart';
+import '../bloc/audio_player_cubit.dart';
+import '../bloc/audio_player_state.dart';
+import '../widgets/tafsir_display_widget.dart';
+import '../widgets/ayah_share_modal.dart';
 
 class SurahReaderScreen extends StatefulWidget {
   final Surah surah;
   final int? initialVerseId;
+  final bool isTab;
+  final ValueChanged<Surah>? onSurahChanged;
 
-  const SurahReaderScreen({super.key, required this.surah, this.initialVerseId});
+  const SurahReaderScreen({
+    super.key,
+    required this.surah,
+    this.initialVerseId,
+    this.isTab = false,
+    this.onSurahChanged,
+  });
 
   @override
   State<SurahReaderScreen> createState() => _SurahReaderScreenState();
@@ -27,25 +40,68 @@ class SurahReaderScreen extends StatefulWidget {
 
 class _SurahReaderScreenState extends State<SurahReaderScreen> {
   final ScrollController _scrollController = ScrollController();
+  int? _activeVerseId;
+  double _fontSize = 24.0;
+  bool _tajweedEnabled = true;
 
   @override
   void initState() {
     super.initState();
+    _activeVerseId = widget.initialVerseId;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (widget.initialVerseId != null) {
-        _scrollToVerse(widget.initialVerseId!);
+      final verseState = context.read<VerseCubit>().state;
+      if (verseState is! VerseLoaded || verseState.verses.isEmpty || verseState.verses.first.surahId != widget.surah.id) {
+        context.read<VerseCubit>().fetchVerses(widget.surah.id);
       }
     });
   }
 
-  void _scrollToVerse(int verseId) {
-    final double itemHeight = 60.0;
-    final double offset = (verseId - 1) * itemHeight;
-    _scrollController.animateTo(
-      offset,
-      duration: const Duration(milliseconds: 500),
-      curve: Curves.easeInOut,
-    );
+  @override
+  void didUpdateWidget(SurahReaderScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.surah.id != widget.surah.id) {
+      _activeVerseId = widget.initialVerseId;
+      context.read<VerseCubit>().fetchVerses(widget.surah.id);
+    }
+  }
+
+  void _scrollToInitialVerse(List<Verse> verses) {
+    if (_activeVerseId == null) return;
+    final index = verses.indexWhere((v) => v.id == _activeVerseId || v.verseNumber == _activeVerseId);
+    if (index > 0) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (_scrollController.hasClients) {
+          final targetOffset = index * 120.0;
+          final maxScroll = _scrollController.position.maxScrollExtent;
+          _scrollController.animateTo(
+            targetOffset.clamp(0.0, maxScroll),
+            duration: const Duration(milliseconds: 600),
+            curve: Curves.easeInOut,
+          );
+        }
+      });
+    }
+  }
+
+  void _scrollToVerseNumber(int verseNumber, List<Verse> verses, bool showBasmalah) {
+    final index = verses.indexWhere((v) => v.verseNumber == verseNumber);
+    if (index >= 0 && _scrollController.hasClients) {
+      final listIndex = showBasmalah ? index + 1 : index;
+      final targetOffset = (listIndex * 120.0).clamp(0.0, _scrollController.position.maxScrollExtent);
+      _scrollController.animateTo(
+        targetOffset,
+        duration: const Duration(milliseconds: 500),
+        curve: Curves.easeInOut,
+      );
+    }
+  }
+
+  void _saveProgress(int verseId) {
+    context.read<ReadingProgressCubit>().saveReadingProgress(
+          'default_user',
+          widget.surah.id,
+          verseId,
+        );
   }
 
   @override
@@ -54,177 +110,1059 @@ class _SurahReaderScreenState extends State<SurahReaderScreen> {
     super.dispose();
   }
 
+  bool _isCombiningMark(int code) {
+    return (code >= 0x0610 && code <= 0x061A) ||
+           (code >= 0x064B && code <= 0x065F) ||
+           (code == 0x0670) ||
+           (code >= 0x06D6 && code <= 0x06DC) ||
+           (code >= 0x06DF && code <= 0x06E8) ||
+           (code >= 0x06EA && code <= 0x06ED);
+  }
+
+  List<String> _extractClusters(String word) {
+    final clusters = <String>[];
+    final runes = word.runes.toList();
+    int i = 0;
+    while (i < runes.length) {
+      final buffer = StringBuffer(String.fromCharCode(runes[i]));
+      i++;
+      while (i < runes.length && _isCombiningMark(runes[i])) {
+        buffer.writeCharCode(runes[i]);
+        i++;
+      }
+      clusters.add(buffer.toString());
+    }
+    return clusters;
+  }
+
+  Color? _getClusterTajweedColor(String cluster, bool isEndOfWord) {
+    if (cluster.isEmpty) return null;
+    final firstChar = cluster.characters.first;
+
+    // 1. Madd: wavy mark, maddah mark, or Alef with Maddah
+    if (cluster.contains('\u0653') || cluster.contains('~') || cluster.contains('آ')) {
+      return AppTheme.tajweedMad;
+    }
+
+    // 2. Ghunnah: Noon or Meem with Shaddah (ّ)
+    if ((firstChar == 'ن' || firstChar == 'م') && cluster.contains('\u0651')) {
+      return AppTheme.tajweedGhunnah;
+    }
+
+    // 3. Qalqalah: قطبجد with Sukun or at end of word (Waqf)
+    if (const ['ق', 'ط', 'ب', 'ج', 'د'].contains(firstChar)) {
+      if (cluster.contains('\u0652') || cluster.contains('\u06E1') || isEndOfWord) {
+        return AppTheme.tajweedQalqalah;
+      }
+    }
+
+    return null;
+  }
+
+  TextSpan _buildTajweedText(String text, TextStyle baseStyle) {
+    if (!_tajweedEnabled) {
+      return TextSpan(text: text, style: baseStyle);
+    }
+
+    final spans = <TextSpan>[];
+    final normalBuffer = StringBuffer();
+
+    final words = text.split(' ');
+    for (int w = 0; w < words.length; w++) {
+      final word = words[w];
+      final clusters = _extractClusters(word);
+
+      for (int c = 0; c < clusters.length; c++) {
+        final cluster = clusters[c];
+        final isEndOfWord = (c == clusters.length - 1);
+        final color = _getClusterTajweedColor(cluster, isEndOfWord);
+
+        if (color != null) {
+          if (normalBuffer.isNotEmpty) {
+            spans.add(TextSpan(text: normalBuffer.toString(), style: baseStyle));
+            normalBuffer.clear();
+          }
+          spans.add(
+            TextSpan(
+              text: cluster,
+              style: baseStyle.copyWith(
+                color: color,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          );
+        } else {
+          normalBuffer.write(cluster);
+        }
+      }
+
+      if (w < words.length - 1) {
+        normalBuffer.write(' ');
+      }
+    }
+
+    if (normalBuffer.isNotEmpty) {
+      spans.add(TextSpan(text: normalBuffer.toString(), style: baseStyle));
+    }
+
+    return TextSpan(children: spans);
+  }
+
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(widget.surah.nameAr),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.info_outline),
-            onPressed: () {
-              // Show Surah info
-            },
-          ),
-        ],
-      ),
-      body: BlocBuilder<VerseCubit, VerseState>(
-        builder: (context, state) {
-          if (state is VerseLoading) {
-            return const Center(child: CircularProgressIndicator());
-          } else if (state is VerseError) {
-            return Center(child: Text('Error: ${state.message}'));
-          } else if (state is VerseLoaded) {
-            final verses = state.verses;
-            return ListView.separated(
-              controller: _scrollController,
-              padding: const EdgeInsets.all(16),
-              itemCount: verses.length,
-              separatorBuilder: (context, index) => const SizedBox(height: 12),
-              itemBuilder: (context, index) {
-                final verse = verses[index];
-                return Card(
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(22),
-                    onTap: () {
-                      _showVerseActions(context, verse, widget.surah);
-                      final authState = context.read<AuthCubit>().state;
-                      if (authState is Authenticated) {
-                        context.read<ReadingProgressCubit>().saveReadingProgress(
-                              authState.token,
-                              widget.surah.id,
-                              verse.id,
-                            );
-                      }
-                    },
-                    child: Padding(
-                      padding: const EdgeInsets.all(18),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Text(
-                            verse.textUthmani,
-                            textAlign: TextAlign.right,
-                            textDirection: TextDirection.rtl,
-                            style: AppTheme.quranTextStyle,
-                          ),
-                          const SizedBox(height: 12),
-                          Align(
-                            alignment: Alignment.centerLeft,
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                              decoration: BoxDecoration(
-                                border: Border.all(color: AppTheme.quranGold),
-                                borderRadius: BorderRadius.circular(20),
-                              ),
-                              child: Text('﴿${verse.verseNumber}﴾'),
-                            ),
-                          ),
-                        ],
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final showBasmalah = widget.surah.id != 1 && widget.surah.id != 9;
+    final readingState = context.watch<ReadingProgressCubit>().state;
+    final savedProgress = (readingState is ReadingProgressLoaded) ? readingState.readingProgress : null;
+    final hasStopInThisSurah = savedProgress != null && savedProgress.lastSurahId == widget.surah.id;
+
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        backgroundColor: isDark ? AppTheme.darkBackground : AppTheme.lightBackground,
+        appBar: AppBar(
+          leading: widget.isTab
+              ? IconButton(
+                  icon: const Icon(Icons.list_alt),
+                  tooltip: 'قائمة السور',
+                  onPressed: () => _openSurahPicker(context),
+                )
+              : null,
+          title: InkWell(
+            onTap: () => _openSurahPicker(context),
+            borderRadius: BorderRadius.circular(10),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    child: Text(
+                      'سورة ${widget.surah.nameAr}',
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: isDark ? AppTheme.brightGold : AppTheme.forestGreen,
                       ),
                     ),
                   ),
-                );
-              },
-            );
-          }
-          return const SizedBox.shrink();
-        },
+                  const SizedBox(width: 4),
+                  Icon(
+                    Icons.arrow_drop_down,
+                    color: isDark ? AppTheme.brightGold : AppTheme.forestGreen,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            if (hasStopInThisSurah)
+              IconButton(
+                icon: const Icon(Icons.flag_rounded),
+                tooltip: 'الانتقال لفاصل القراءة (الآية ${savedProgress.lastVerseId})',
+                color: isDark ? AppTheme.brightGold : AppTheme.forestGreen,
+                onPressed: () {
+                  final vState = context.read<VerseCubit>().state;
+                  if (vState is VerseLoaded) {
+                    _scrollToVerseNumber(savedProgress.lastVerseId, vState.verses, showBasmalah);
+                    setState(() {
+                      _activeVerseId = savedProgress.lastVerseId;
+                    });
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('تم الانتقال إلى فاصل القراءة (الآية ${savedProgress.lastVerseId}) 🔖'),
+                        duration: const Duration(seconds: 1),
+                      ),
+                    );
+                  }
+                },
+              ),
+            IconButton(
+              icon: const Icon(Icons.format_size),
+              tooltip: 'الخط والتجويد',
+              onPressed: () => _openDisplaySettings(context),
+            ),
+            IconButton(
+              icon: Icon(isDark ? Icons.light_mode : Icons.dark_mode),
+              tooltip: isDark ? 'الوضع النهاري' : 'الوضع الليلي',
+              onPressed: () => context.read<ThemeCubit>().toggleTheme(),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              child: Center(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: (isDark ? AppTheme.darkSurfaceElevated : const Color(0xFFF1EAD8)),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: (isDark ? AppTheme.brightGold : AppTheme.deepGold).withOpacity(0.5),
+                    ),
+                  ),
+                  child: Text(
+                    '${widget.surah.totalVerses} آية',
+                    style: TextStyle(
+                      color: isDark ? AppTheme.brightGold : AppTheme.forestGreen,
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        body: Column(
+          children: [
+            // Top Margin Info (الجزء ورقم الصفحة والسورة)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+              color: isDark ? AppTheme.darkSurface : const Color(0xFFF2EBDC),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    _getJuzName(widget.surah.id),
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: isDark ? AppTheme.darkTextSecondary : AppTheme.lightTextSecondary,
+                    ),
+                  ),
+                  Text(
+                    'سورة ${widget.surah.nameAr} - ${widget.surah.revelationType}',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: isDark ? AppTheme.darkTextSecondary : AppTheme.lightTextSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            // Verses List in Islamic Margin Container
+            Expanded(
+              child: BlocConsumer<VerseCubit, VerseState>(
+                listener: (context, state) {
+                  if (state is VerseLoaded) {
+                    _scrollToInitialVerse(state.verses);
+                  }
+                },
+                builder: (context, state) {
+                  if (state is VerseLoading) {
+                    return const Center(child: CircularProgressIndicator());
+                  } else if (state is VerseError) {
+                    return Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.error_outline, size: 48, color: Colors.orangeAccent),
+                          const SizedBox(height: 12),
+                          Text(state.message),
+                          const SizedBox(height: 14),
+                          ElevatedButton(
+                            onPressed: () => context.read<VerseCubit>().fetchVerses(widget.surah.id),
+                            child: const Text('إعادة المحاولة'),
+                          ),
+                        ],
+                      ),
+                    );
+                  } else if (state is VerseLoaded) {
+                    final verses = state.verses;
+
+                    return Container(
+                      margin: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: isDark ? AppTheme.darkSurface : AppTheme.lightSurface,
+                        borderRadius: BorderRadius.circular(24),
+                        border: Border.all(
+                          color: (isDark ? AppTheme.brightGold : AppTheme.deepGold).withOpacity(0.6),
+                          width: 2.0,
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withOpacity(0.04),
+                            blurRadius: 10,
+                            offset: const Offset(0, 3),
+                          ),
+                        ],
+                      ),
+                      child: BlocConsumer<AudioPlayerCubit, AudioPlayerState>(
+                        listenWhen: (prev, curr) =>
+                            curr.isPlaying && (curr.verseNumber != prev.verseNumber || curr.surahId != prev.surahId),
+                        listener: (context, audioState) {
+                          if (audioState.isPlaying && audioState.surahId == widget.surah.id) {
+                            _scrollToVerseNumber(audioState.verseNumber, verses, showBasmalah);
+                          } else if (audioState.isPlaying && audioState.surahId != widget.surah.id) {
+                            if (widget.onSurahChanged != null) {
+                              final sState = context.read<SurahCubit>().state;
+                              if (sState is SurahLoaded) {
+                                final nextSurah = sState.surahs.firstWhere(
+                                  (s) => s.id == audioState.surahId,
+                                  orElse: () => widget.surah,
+                                );
+                                if (nextSurah.id != widget.surah.id) {
+                                  widget.onSurahChanged!(nextSurah);
+                                }
+                              }
+                            }
+                          }
+                        },
+                        builder: (context, audioState) {
+                          return ListView.builder(
+                            controller: _scrollController,
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+                            itemCount: showBasmalah ? verses.length + 1 : verses.length,
+                            itemBuilder: (context, index) {
+                              // Decorative Basmalah header
+                              if (showBasmalah && index == 0) {
+                                return Container(
+                                  margin: const EdgeInsets.only(bottom: 20, top: 4),
+                                  padding: const EdgeInsets.symmetric(vertical: 16),
+                                  decoration: BoxDecoration(
+                                    color: (isDark ? AppTheme.darkSurfaceElevated : const Color(0xFFF7F2E2)),
+                                    borderRadius: BorderRadius.circular(16),
+                                    border: Border.all(
+                                      color: (isDark ? AppTheme.brightGold : AppTheme.deepGold).withOpacity(0.4),
+                                    ),
+                                  ),
+                                  child: Text(
+                                    'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      color: isDark ? AppTheme.brightGold : AppTheme.forestGreen,
+                                      fontSize: 22,
+                                      fontWeight: FontWeight.bold,
+                                      fontFamilyFallback: AppTheme.arabicFontFallback,
+                                    ),
+                                  ),
+                                );
+                              }
+
+                              final verse = showBasmalah ? verses[index - 1] : verses[index];
+                              final isSelected = _activeVerseId == verse.id || _activeVerseId == verse.verseNumber;
+                              final isReciting = audioState.isPlaying &&
+                                  audioState.surahId == widget.surah.id &&
+                                  audioState.verseNumber == verse.verseNumber;
+                              final isPausedHere = !audioState.isPlaying &&
+                                  audioState.surahId == widget.surah.id &&
+                                  audioState.verseNumber == verse.verseNumber;
+                              final isHighlighted = isSelected || isReciting;
+                              final isThisVerseReadingStop = savedProgress != null &&
+                                  savedProgress.lastSurahId == widget.surah.id &&
+                                  savedProgress.lastVerseId == verse.verseNumber;
+
+                              final baseTextStyle = TextStyle(
+                                color: isDark ? AppTheme.brightGold : AppTheme.forestGreen,
+                                fontSize: _fontSize,
+                                height: 2.2,
+                                fontWeight: FontWeight.w600,
+                                fontFamilyFallback: AppTheme.arabicFontFallback,
+                              );
+
+                              return Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  // Floating Verse Action Bar when active
+                                  if (isSelected)
+                                    Container(
+                                      margin: const EdgeInsets.only(bottom: 8),
+                                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                                      decoration: BoxDecoration(
+                                        color: (isDark ? AppTheme.darkSurfaceElevated : const Color(0xFFEFE8D6)),
+                                        borderRadius: BorderRadius.circular(22),
+                                        border: Border.all(
+                                          color: (isDark ? AppTheme.brightGold : AppTheme.deepGold),
+                                          width: 1.2,
+                                        ),
+                                        boxShadow: [
+                                          BoxShadow(
+                                            color: Colors.black.withOpacity(0.12),
+                                            blurRadius: 8,
+                                            offset: const Offset(0, 2),
+                                          ),
+                                        ],
+                                      ),
+                                      child: SingleChildScrollView(
+                                        scrollDirection: Axis.horizontal,
+                                        physics: const BouncingScrollPhysics(),
+                                        child: Row(
+                                          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                                          children: [
+                                            // 1. استماع / إيقاف / استئناف
+                                            _buildFloatingAction(
+                                              icon: isReciting
+                                                  ? Icons.pause_circle_filled
+                                                  : (isPausedHere ? Icons.play_circle_filled : Icons.headphones),
+                                              label: isReciting
+                                                  ? 'إيقاف'
+                                                  : (isPausedHere ? 'استئناف' : 'استماع'),
+                                              isDark: isDark,
+                                              onTap: () {
+                                                final cubit = context.read<AudioPlayerCubit>();
+                                                if (isReciting || isPausedHere) {
+                                                  cubit.togglePlayPause();
+                                                  ScaffoldMessenger.of(context).showSnackBar(
+                                                    SnackBar(
+                                                      content: Text(isReciting ? 'تم إيقاف التلاوة مؤقتاً' : 'تم استئناف التلاوة'),
+                                                      duration: const Duration(seconds: 1),
+                                                    ),
+                                                  );
+                                                } else {
+                                                  cubit.playVerse(
+                                                    surahId: widget.surah.id,
+                                                    verseNumber: verse.verseNumber,
+                                                    surahName: 'سورة ${widget.surah.nameAr}',
+                                                    verseText: verse.textUthmani,
+                                                  );
+                                                  ScaffoldMessenger.of(context).showSnackBar(
+                                                    SnackBar(
+                                                      content: Text('جاري تشغيل تلاوة الآية (${verse.verseNumber}) بصوت ${cubit.state.currentReciter.name}...'),
+                                                      duration: const Duration(seconds: 2),
+                                                    ),
+                                                  );
+                                                }
+                                              },
+                                            ),
+                                            // 2. تفسير
+                                            _buildFloatingAction(
+                                              icon: Icons.menu_book,
+                                              label: 'تفسير',
+                                              isDark: isDark,
+                                              onTap: () {
+                                                _openTafsirSheet(context, verse, widget.surah);
+                                              },
+                                            ),
+                                            // 3. فاصل القراءة (موضع وقوفي)
+                                            _buildFloatingAction(
+                                              icon: isThisVerseReadingStop ? Icons.flag_rounded : Icons.flag_outlined,
+                                              label: isThisVerseReadingStop ? 'موضع وقوفك' : 'فاصل القراءة',
+                                              isDark: isDark,
+                                              onTap: () {
+                                                context.read<ReadingProgressCubit>().saveReadingProgress(
+                                                      'default_user',
+                                                      widget.surah.id,
+                                                      verse.verseNumber,
+                                                    );
+                                                ScaffoldMessenger.of(context).showSnackBar(
+                                                  SnackBar(
+                                                    content: Text('تم تثبيت فاصل القراءة عند الآية (${verse.verseNumber}) من سورة ${widget.surah.nameAr} 🔖'),
+                                                    duration: const Duration(seconds: 2),
+                                                  ),
+                                                );
+                                              },
+                                            ),
+                                            // 4. حفظ
+                                            BlocBuilder<BookmarkCubit, BookmarkState>(
+                                              builder: (context, bState) {
+                                                final isBookmarked = bState is BookmarksLoaded &&
+                                                    bState.bookmarks.any((b) => b.verseId == verse.id);
+                                                return _buildFloatingAction(
+                                                  icon: isBookmarked ? Icons.bookmark : Icons.bookmark_border,
+                                                  label: isBookmarked ? 'محفوظ' : 'حفظ',
+                                                  isDark: isDark,
+                                                  onTap: () async {
+                                                    final bCubit = context.read<BookmarkCubit>();
+                                                    if (isBookmarked) {
+                                                      await bCubit.removeBookmark('default_user', verse.id);
+                                                      if (context.mounted) {
+                                                        ScaffoldMessenger.of(context).showSnackBar(
+                                                          const SnackBar(content: Text('تمت إزالة الآية من العلامات المرجعية')),
+                                                        );
+                                                      }
+                                                    } else {
+                                                      await bCubit.addBookmark('default_user', verse.id);
+                                                      if (context.mounted) {
+                                                        ScaffoldMessenger.of(context).showSnackBar(
+                                                          const SnackBar(content: Text('تم حفظ الآية في العلامات المرجعية')),
+                                                        );
+                                                      }
+                                                    }
+                                                  },
+                                                );
+                                              },
+                                            ),
+                                            // 5. مشاركة
+                                            _buildFloatingAction(
+                                              icon: Icons.share,
+                                              label: 'مشاركة',
+                                              isDark: isDark,
+                                              onTap: () {
+                                                AyahShareModal.show(context, verse, widget.surah);
+                                              },
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+
+                                  // Verse Card
+                                  GestureDetector(
+                                    onTap: () {
+                                      setState(() {
+                                        _activeVerseId = (_activeVerseId == verse.id) ? null : verse.id;
+                                      });
+                                      if (_activeVerseId != null) {
+                                        _saveProgress(verse.id);
+                                      }
+                                    },
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                                      margin: const EdgeInsets.only(bottom: 8),
+                                      decoration: BoxDecoration(
+                                        color: isHighlighted
+                                            ? (isDark
+                                                ? AppTheme.darkSurfaceElevated
+                                                : const Color(0xFFF3E7CC))
+                                            : Colors.transparent,
+                                        borderRadius: BorderRadius.circular(16),
+                                        border: isHighlighted
+                                            ? Border.all(
+                                                color: (isDark ? AppTheme.brightGold : AppTheme.deepGold),
+                                                width: isReciting ? 1.8 : 1.4,
+                                              )
+                                            : (isThisVerseReadingStop
+                                                ? Border.all(
+                                                    color: (isDark ? AppTheme.brightGold : AppTheme.deepGold).withOpacity(0.7),
+                                                    width: 1.2,
+                                                  )
+                                                : null),
+                                      ),
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                                        children: [
+                                          if (isThisVerseReadingStop)
+                                            Padding(
+                                              padding: const EdgeInsets.only(bottom: 8),
+                                              child: Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  Container(
+                                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                                    decoration: BoxDecoration(
+                                                      color: (isDark ? AppTheme.brightGold : AppTheme.deepGold).withOpacity(0.18),
+                                                      borderRadius: BorderRadius.circular(8),
+                                                      border: Border.all(
+                                                        color: (isDark ? AppTheme.brightGold : AppTheme.deepGold).withOpacity(0.7),
+                                                        width: 1,
+                                                      ),
+                                                    ),
+                                                    child: Row(
+                                                      mainAxisSize: MainAxisSize.min,
+                                                      children: [
+                                                        Icon(
+                                                          Icons.flag_rounded,
+                                                          size: 13,
+                                                          color: isDark ? AppTheme.brightGold : AppTheme.deepGold,
+                                                        ),
+                                                        const SizedBox(width: 4),
+                                                        Text(
+                                                          'فاصل القراءة (موضع وقوفك الحالي)',
+                                                          style: TextStyle(
+                                                            fontSize: 11,
+                                                            fontWeight: FontWeight.bold,
+                                                            color: isDark ? AppTheme.brightGold : AppTheme.deepGold,
+                                                          ),
+                                                        ),
+                                                      ],
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          RichText(
+                                            textAlign: TextAlign.justify,
+                                            textDirection: TextDirection.rtl,
+                                            text: TextSpan(
+                                              children: [
+                                                _buildTajweedText(verse.textUthmani, baseTextStyle),
+                                                WidgetSpan(
+                                                  alignment: PlaceholderAlignment.middle,
+                                                  child: Container(
+                                                    margin: const EdgeInsets.only(right: 6, left: 6),
+                                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                                    decoration: BoxDecoration(
+                                                      shape: BoxShape.circle,
+                                                      border: Border.all(
+                                                        color: isReciting
+                                                            ? (isDark ? AppTheme.brightGold : AppTheme.forestGreen)
+                                                            : (isDark ? AppTheme.brightGold : AppTheme.deepGold),
+                                                        width: isReciting ? 1.6 : 1.2,
+                                                      ),
+                                                      color: isReciting
+                                                          ? (isDark ? AppTheme.forestGreen.withOpacity(0.5) : const Color(0xFFE2D5B5))
+                                                          : (isDark ? AppTheme.darkSurfaceElevated : const Color(0xFFF5EEDB)),
+                                                    ),
+                                                    child: Row(
+                                                      mainAxisSize: MainAxisSize.min,
+                                                      children: [
+                                                        if (isReciting)
+                                                          Padding(
+                                                            padding: const EdgeInsets.only(left: 3),
+                                                            child: Icon(
+                                                              Icons.volume_up,
+                                                              size: 13,
+                                                              color: isDark ? AppTheme.brightGold : AppTheme.forestGreen,
+                                                            ),
+                                                          ),
+                                                        Text(
+                                                          '${verse.verseNumber}',
+                                                          style: TextStyle(
+                                                            fontSize: 12,
+                                                            fontWeight: FontWeight.bold,
+                                                            color: isDark ? AppTheme.brightGold : AppTheme.deepGold,
+                                                          ),
+                                                        ),
+                                                      ],
+                                                    ),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              );
+                            },
+                          );
+                        },
+                      ),
+                    );
+                  }
+                  return const SizedBox.shrink();
+                },
+              ),
+            ),
+
+            // Bottom Tajweed & Action Toolbar
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              decoration: BoxDecoration(
+                color: isDark ? AppTheme.darkSurface : AppTheme.lightSurface,
+                border: Border(
+                  top: BorderSide(
+                    color: (isDark ? AppTheme.quranGold : AppTheme.lightCardBorder).withOpacity(0.4),
+                  ),
+                ),
+              ),
+              child: SafeArea(
+                top: false,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    // Tajweed Legend dots
+                    Row(
+                      children: [
+                        _buildDot('مد', AppTheme.tajweedMad),
+                        const SizedBox(width: 8),
+                        _buildDot('غنة', AppTheme.tajweedGhunnah),
+                        const SizedBox(width: 8),
+                        _buildDot('قلقلة', AppTheme.tajweedQalqalah),
+                      ],
+                    ),
+
+                    // Quick Action Icons (Aa, Tajweed, Day/Night)
+                    Row(
+                      children: [
+                        // Font Size (Aa)
+                        IconButton(
+                          icon: const Text('Aa', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                          tooltip: 'تغيير حجم الخط',
+                          onPressed: () {
+                            setState(() {
+                              _fontSize = (_fontSize >= 32.0) ? 20.0 : _fontSize + 4.0;
+                            });
+                          },
+                        ),
+                        // Tajweed Toggle (AT)
+                        IconButton(
+                          icon: Text(
+                            'تجويد',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 13,
+                              color: _tajweedEnabled
+                                  ? (isDark ? AppTheme.brightGold : AppTheme.forestGreen)
+                                  : Colors.grey,
+                            ),
+                          ),
+                          tooltip: 'تشغيل/إيقاف التجويد',
+                          onPressed: () {
+                            setState(() {
+                              _tajweedEnabled = !_tajweedEnabled;
+                            });
+                          },
+                        ),
+                        // Day / Night Switch
+                        IconButton(
+                          icon: Icon(
+                            isDark ? Icons.light_mode : Icons.dark_mode,
+                            size: 20,
+                            color: isDark ? AppTheme.brightGold : AppTheme.forestGreen,
+                          ),
+                          tooltip: 'التبديل بين النهاري والليلي',
+                          onPressed: () {
+                            context.read<ThemeCubit>().toggleTheme();
+                          },
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
 
-  void _showVerseActions(BuildContext context, Verse verse, Surah surah) {
+  Widget _buildFloatingAction({
+    required IconData icon,
+    required String label,
+    required bool isDark,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(14),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        child: Row(
+          children: [
+            Icon(
+              icon,
+              size: 16,
+              color: isDark ? AppTheme.brightGold : AppTheme.forestGreen,
+            ),
+            const SizedBox(width: 4),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
+                color: isDark ? AppTheme.brightGold : AppTheme.forestGreen,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDot(String label, Color color) {
+    return Row(
+      children: [
+        Container(
+          width: 8,
+          height: 8,
+          decoration: BoxDecoration(shape: BoxShape.circle, color: color),
+        ),
+        const SizedBox(width: 4),
+        Text(label, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+      ],
+    );
+  }
+
+  String _getJuzName(int surahId) {
+    if (surahId == 1) return 'الجزء الأول';
+    if (surahId == 2) return 'الجزء الأول والثاني والثالث';
+    if (surahId == 3) return 'الجزء الثالث والرابع';
+    if (surahId == 4) return 'الجزء الرابع والخامس';
+    if (surahId == 5) return 'الجزء السادس';
+    if (surahId == 6) return 'الجزء السابع';
+    if (surahId == 7) return 'الجزء الثامن والتاسع';
+    if (surahId == 8 || surahId == 9) return 'الجزء العاشر';
+    if (surahId == 10 || surahId == 11) return 'الجزء الحادي عشر';
+    if (surahId == 12) return 'الجزء الثاني عشر والثالث عشر';
+    if (surahId == 13 || surahId == 14) return 'الجزء الثالث عشر';
+    if (surahId == 15 || surahId == 16) return 'الجزء الرابع عشر';
+    if (surahId == 17 || surahId == 18) return 'الجزء الخامس عشر';
+    if (surahId == 19 || surahId == 20) return 'الجزء السادس عشر';
+    if (surahId == 21 || surahId == 22) return 'الجزء السابع عشر';
+    if (surahId == 23 || surahId == 24) return 'الجزء الثامن عشر';
+    if (surahId == 25 || surahId == 26 || surahId == 27) return 'الجزء التاسع عشر';
+    if (surahId == 28 || surahId == 29) return 'الجزء العشرون';
+    if (surahId >= 30 && surahId <= 32) return 'الجزء الحادي والعشرون';
+    if (surahId >= 33 && surahId <= 35) return 'الجزء الثاني والعشرون';
+    if (surahId >= 36 && surahId <= 38) return 'الجزء الثالث والعشرون';
+    if (surahId >= 39 && surahId <= 41) return 'الجزء الرابع والعشرون';
+    if (surahId >= 42 && surahId <= 45) return 'الجزء الخامس والعشرون';
+    if (surahId >= 46 && surahId <= 50) return 'الجزء السادس والعشرون';
+    if (surahId >= 51 && surahId <= 57) return 'الجزء السابع والعشرون';
+    if (surahId >= 58 && surahId <= 66) return 'الجزء الثامن والعشرون';
+    if (surahId >= 67 && surahId <= 77) return 'الجزء التاسع والعشرون (تبارك)';
+    return 'الجزء الثلاثون (عمّ)';
+  }
+
+  void _openSurahPicker(BuildContext context) {
+    final surahState = context.read<SurahCubit>().state;
+    if (surahState is! SurahLoaded) return;
+    final allSurahs = surahState.surahs;
+
     showModalBottomSheet(
       context: context,
-      builder: (context) {
-        return Directionality(
-          textDirection: TextDirection.rtl,
-          child: SafeArea(
-            child: Wrap(
-              children: [
-            ListTile(
-              leading: const Icon(Icons.play_arrow),
-              title: const Text('استماع'),
-              onTap: () async {
-                Navigator.pop(context);
-                try {
-                  await sl<AudioPlayerService>().playUrl('https://download.quranicaudio.com/quran/abdullah_basfar/001005.mp3');
-                } catch (e) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('خطأ في تشغيل الصوت: $e')),
-                  );
-                }
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.book),
-              title: const Text('تفسير'),
-              onTap: () {
-                Navigator.pop(context);
-                showModalBottomSheet(
-                  context: context,
-                  isScrollControlled: true,
-                  builder: (context) => BlocProvider<TafsirCubit>(
-                    create: (context) => sl<TafsirCubit>()..fetchTafsirSources(),
-                    child: TafsirDisplayWidget(verse: verse, surah: surah),
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) {
+        final isDark = Theme.of(ctx).brightness == Brightness.dark;
+        String filter = '';
+        return StatefulBuilder(
+          builder: (context, setModalState) {
+            final filtered = filter.isEmpty
+                ? allSurahs
+                : allSurahs.where((s) => s.nameAr.contains(filter) || s.id.toString() == filter).toList();
+
+            return Container(
+              height: MediaQuery.of(context).size.height * 0.75,
+              decoration: BoxDecoration(
+                color: isDark ? AppTheme.darkBackground : AppTheme.lightBackground,
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+              ),
+              child: Column(
+                children: [
+                  Container(
+                    margin: const EdgeInsets.only(top: 10, bottom: 6),
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: Colors.grey.withOpacity(0.4),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
                   ),
-                );
-              },
-            ),
-            BlocBuilder<AuthCubit, AuthState>(
-              builder: (context, authState) {
-                if (authState is Authenticated) {
-                  return BlocBuilder<BookmarkCubit, BookmarkState>(
-                    builder: (context, bookmarkState) {
-                      final isBookmarked = (bookmarkState is BookmarksLoaded && bookmarkState.bookmarks.any((b) => b.verseId == verse.id));
-                      return ListTile(
-                        leading: Icon(isBookmarked ? Icons.bookmark : Icons.bookmark_border),
-                        title: Text(isBookmarked ? "إزالة العلامة" : "حفظ في العلامات"),
-                        onTap: () {
-                          Navigator.pop(context);
-                          final userId = authState.token;
-                          if (isBookmarked) {
-                            context.read<BookmarkCubit>().removeBookmark(userId, verse.id);
-                          } else {
-                            context.read<BookmarkCubit>().addBookmark(userId, verse.id);
-                          }
-                        },
-                      );
-                    },
-                  );
-                }
-                return ListTile(
-                  leading: const Icon(Icons.bookmark_border),
-                  title: const Text("حفظ في العلامات"),
-                  onTap: () {
-                    Navigator.pop(context);
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text("Please login to add bookmarks.")),
-                    );
-                  },
-                );
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.share),
-              title: const Text('مشاركة'),
-              onTap: () {
-                Navigator.pop(context);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.copy),
-              title: const Text('نسخ'),
-              onTap: () {
-                Navigator.pop(context);
-              },
-            ),
-              ],
-            ),
-          ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'اختيار سورة للقراءة',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            color: isDark ? AppTheme.brightGold : AppTheme.forestGreen,
+                          ),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.close),
+                          onPressed: () => Navigator.pop(ctx),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                    child: TextField(
+                      onChanged: (val) => setModalState(() => filter = val.trim()),
+                      decoration: InputDecoration(
+                        hintText: 'ابحث باسم السورة أو رقمها...',
+                        prefixIcon: const Icon(Icons.search),
+                        filled: true,
+                        fillColor: isDark ? AppTheme.darkSurface : AppTheme.lightSurface,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          borderSide: BorderSide.none,
+                        ),
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: ListView.builder(
+                      itemCount: filtered.length,
+                      itemBuilder: (context, idx) {
+                        final s = filtered[idx];
+                        final isCurrent = s.id == widget.surah.id;
+                        return ListTile(
+                          selected: isCurrent,
+                          selectedTileColor: (isDark ? AppTheme.brightGold : AppTheme.deepGold).withOpacity(0.12),
+                          leading: CircleAvatar(
+                            backgroundColor: isCurrent
+                                ? (isDark ? AppTheme.brightGold : AppTheme.deepGold)
+                                : (isDark ? AppTheme.darkSurfaceElevated : const Color(0xFFF0E8D7)),
+                            foregroundColor: isCurrent
+                                ? Colors.black
+                                : (isDark ? AppTheme.brightGold : AppTheme.forestGreen),
+                            child: Text('${s.id}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                          ),
+                          title: Text(
+                            'سورة ${s.nameAr}',
+                            style: TextStyle(
+                              fontWeight: isCurrent ? FontWeight.bold : FontWeight.w600,
+                              color: isDark ? AppTheme.darkTextPrimary : AppTheme.lightTextPrimary,
+                            ),
+                          ),
+                          subtitle: Text(
+                            '${s.revelationType} • ${s.totalVerses} آية',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: isDark ? AppTheme.darkTextSecondary : AppTheme.lightTextSecondary,
+                            ),
+                          ),
+                          onTap: () {
+                            Navigator.pop(ctx);
+                            if (widget.onSurahChanged != null) {
+                              widget.onSurahChanged!(s);
+                            } else {
+                              Navigator.pushReplacement(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => MultiBlocProvider(
+                                    providers: [
+                                      BlocProvider(create: (_) => sl<VerseCubit>()..fetchVerses(s.id)),
+                                      BlocProvider.value(value: sl<BookmarkCubit>()),
+                                      BlocProvider.value(value: sl<ReadingProgressCubit>()),
+                                    ],
+                                    child: SurahReaderScreen(surah: s),
+                                  ),
+                                ),
+                              );
+                            }
+                          },
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
         );
       },
+    );
+  }
+
+  void _openDisplaySettings(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) {
+        final isDark = Theme.of(ctx).brightness == Brightness.dark;
+        return StatefulBuilder(
+          builder: (context, setSheetState) {
+            return Container(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+              decoration: BoxDecoration(
+                color: isDark ? AppTheme.darkBackground : AppTheme.lightBackground,
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 12),
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: Colors.grey.withOpacity(0.4),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                  Text(
+                    'خيارات القراءة والتجويد',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: isDark ? AppTheme.brightGold : AppTheme.forestGreen,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  // Font Size Slider
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text('حجم الخط:', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
+                      Row(
+                        children: [
+                          IconButton(
+                            icon: const Icon(Icons.remove_circle_outline),
+                            onPressed: () {
+                              if (_fontSize > 18) {
+                                setState(() => _fontSize -= 2);
+                                setSheetState(() {});
+                              }
+                            },
+                          ),
+                          Text('${_fontSize.toInt()}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                          IconButton(
+                            icon: const Icon(Icons.add_circle_outline),
+                            onPressed: () {
+                              if (_fontSize < 38) {
+                                setState(() => _fontSize += 2);
+                                setSheetState(() {});
+                              }
+                            },
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                  const Divider(),
+                  // Tajweed Toggle
+                  SwitchListTile(
+                    title: const Text('المصحف المعلم (التجويد الملون)', style: TextStyle(fontWeight: FontWeight.w600)),
+                    subtitle: const Text('تلوين الحروف وفق أحكام المد والغنة والقلقلة'),
+                    value: _tajweedEnabled,
+                    activeColor: isDark ? AppTheme.brightGold : AppTheme.forestGreen,
+                    onChanged: (val) {
+                      setState(() => _tajweedEnabled = val);
+                      setSheetState(() {});
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                  // Color guide
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      _buildTajweedLegendDot('مَدّ (أحمر)', AppTheme.tajweedMad),
+                      const SizedBox(width: 14),
+                      _buildTajweedLegendDot('غُنّة (سماوي)', AppTheme.tajweedGhunnah),
+                      const SizedBox(width: 14),
+                      _buildTajweedLegendDot('قَلْقَلة (أخضر)', AppTheme.tajweedQalqalah),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildTajweedLegendDot(String label, Color color) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 10,
+          height: 10,
+          decoration: BoxDecoration(shape: BoxShape.circle, color: color),
+        ),
+        const SizedBox(width: 5),
+        Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+      ],
+    );
+  }
+
+  void _openTafsirSheet(BuildContext context, Verse verse, Surah surah) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (bottomSheetContext) => BlocProvider<TafsirCubit>(
+        create: (context) => sl<TafsirCubit>()..fetchTafsirSources(
+          autoLoadVerseId: verse.id,
+          surahId: surah.id,
+          verseNumber: verse.verseNumber,
+        ),
+        child: TafsirDisplayWidget(verse: verse, surah: surah),
+      ),
     );
   }
 }

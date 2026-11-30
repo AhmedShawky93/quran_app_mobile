@@ -1,0 +1,800 @@
+[
+  {
+    "id": 1,
+    "nameAr": "الفاتحة",
+    "nameEn": "Al-Fatiha",
+    "revelationType": "مكية",
+    "totalVerses": 7
+  },
+  {
+    "id": 2,
+    "nameAr": "البقرة",
+    "nameEn": "Al-Baqara",
+    "revelationType": "مدنية",
+    "totalVerses": 286
+  },
+  {
+    "id": 3,
+    "nameAr": "آل عمران",
+    "nameEn": "Aal-Imran",
+    "revelationType": "مدنية",
+    "totalVerses": 200
+  },
+  {
+    "id": 4,
+    "nameAr": "النساء",
+    "nameEn": "An-Nisaa'",
+    "revelationType": "مدنية",
+    "totalVerses": 176
+  },
+  {
+    "id": 5,
+    "nameAr": "المائدة",
+    "nameEn": "Al-Ma'ida",
+    "revelationType": "مدنية",
+    "totalVerses": 120
+  },
+  {
+    "id": 6,
+    "nameAr": "الأنعام",
+    "nameEn": "Al-An'am",
+    "revelationType": "مكية",
+    "totalVerses": 165
+  },
+  {
+    "id": 7,
+    "nameAr": "الأعراف",
+    "nameEn": "Al-A'raf",
+    "revelationType": "مكية",
+    "totalVerses": 206
+  },
+  {
+    "id": 8,
+    "nameAr": "الأنفال",
+    "nameEn": "Al-Anfal",
+    "revelationType": "مدنية",
+    "totalVerses": 75
+  },
+  {
+    "id": 9,
+    "nameAr": "التوبة",
+    "nameEn": "Al-Tawba",
+    "revelationType": "مدنية",
+    "totalVerses": 129
+  },
+  {
+    "id": 10,
+    "nameAr": "يونس",
+    "nameEn": "Yunus",
+    "revelationType": "مكية",
+    "totalVerses": 109
+  },
+  {
+    "id": 11,
+    "nameAr": "هود",
+    "nameEn": "Hud",
+    "revelationType": "مكية",
+    "totalVerses": 123
+  },
+  {
+    "id": 12,
+    "nameAr": "يوسف",
+    "nameEn": "Yusuf",
+    "revelationType": "مكية",
+    "totalVerses": 111
+  },
+  {
+    "id": 13,
+    "nameAr": "الرعد",
+    "nameEn": "Ar-Ra'd",
+    "revelationType": "مدنية",
+    "totalVerses": 43
+  },
+  {
+    "id": 14,
+    "nameAr": "إبراهيم",
+    "nameEn": "Ibrahim",
+    "revelationType": "مكية",
+    "totalVerses": 52
+  },
+  {
+    "id": 15,
+    "nameAr": "الحجر",
+    "nameEn": "Al-Hijr",
+    "revelationType": "مكية",
+    "totalVerses": 99
+  },
+  {
+    "id": 16,
+    "nameAr": "النحل",
+    "nameEn": "An-Nahl",
+    "revelationType": "مكية",
+    "totalVerses": 128
+  },
+  {
+    "id": 17,
+    "nameAr": "الإسراء",
+    "nameEn": "Al-Israa",
+    "revelationType": "مكية",
+    "totalVerses": 111
+  },
+  {
+    "id": 18,
+    "nameAr": "الكهف",
+    "nameEn": "Al-Kahf",
+    "revelationType": "مكية",
+    "totalVerses": 110
+  },
+  {
+    "id": 19,
+    "nameAr": "مريم",
+    "nameEn": "Maryam",
+    "revelationType": "مكية",
+    "totalVerses": 98
+  },
+  {
+    "id": 20,
+    "nameAr": "طه",
+    "nameEn": "Ta-Ha",
+    "revelationType": "مكية",
+    "totalVerses": 135
+  },
+  {
+    "id": 21,
+    "nameAr": "الأنبياء",
+    "nameEn": "Al-Anbiya",
+    "revelationType": "مكية",
+    "totalVerses": 112
+  },
+  {
+    "id": 22,
+    "nameAr": "الحج",
+    "nameEn": "Al-Hajj",
+    "revelationType": "مدنية",
+    "totalVerses": 78
+  },
+  {
+    "id": 23,
+    "nameAr": "المؤمنون",
+    "nameEn": "Al-Muminun",
+    "revelationType": "مكية",
+    "totalVerses": 118
+  },
+  {
+    "id": 24,
+    "nameAr": "النور",
+    "nameEn": "An-Nur",
+    "revelationType": "مدنية",
+    "totalVerses": 64
+  },
+  {
+    "id": 25,
+    "nameAr": "الفرقان",
+    "nameEn": "Al-Furqan",
+    "revelationType": "مكية",
+    "totalVerses": 77
+  },
+  {
+    "id": 26,
+    "nameAr": "الشعراء",
+    "nameEn": "Ash-Shuara",
+    "revelationType": "مكية",
+    "totalVerses": 227
+  },
+  {
+    "id": 27,
+    "nameAr": "النمل",
+    "nameEn": "An-Naml",
+    "revelationType": "مكية",
+    "totalVerses": 93
+  },
+  {
+    "id": 28,
+    "nameAr": "القصص",
+    "nameEn": "Al-Qasas",
+    "revelationType": "مكية",
+    "totalVerses": 88
+  },
+  {
+    "id": 29,
+    "nameAr": "العنكبوت",
+    "nameEn": "Al-Ankabut",
+    "revelationType": "مكية",
+    "totalVerses": 69
+  },
+  {
+    "id": 30,
+    "nameAr": "الروم",
+    "nameEn": "Ar-Rum",
+    "revelationType": "مكية",
+    "totalVerses": 60
+  },
+  {
+    "id": 31,
+    "nameAr": "لقمان",
+    "nameEn": "Luqman",
+    "revelationType": "مكية",
+    "totalVerses": 34
+  },
+  {
+    "id": 32,
+    "nameAr": "السجدة",
+    "nameEn": "As-Sajdah",
+    "revelationType": "مكية",
+    "totalVerses": 30
+  },
+  {
+    "id": 33,
+    "nameAr": "الأحزاب",
+    "nameEn": "Al-Ahzab",
+    "revelationType": "مدنية",
+    "totalVerses": 73
+  },
+  {
+    "id": 34,
+    "nameAr": "سبأ",
+    "nameEn": "Saba",
+    "revelationType": "مكية",
+    "totalVerses": 54
+  },
+  {
+    "id": 35,
+    "nameAr": "فاطر",
+    "nameEn": "Fatir",
+    "revelationType": "مكية",
+    "totalVerses": 45
+  },
+  {
+    "id": 36,
+    "nameAr": "يس",
+    "nameEn": "Yasin",
+    "revelationType": "مكية",
+    "totalVerses": 83
+  },
+  {
+    "id": 37,
+    "nameAr": "الصافات",
+    "nameEn": "As-Saffat",
+    "revelationType": "مكية",
+    "totalVerses": 182
+  },
+  {
+    "id": 38,
+    "nameAr": "ص",
+    "nameEn": "Sad",
+    "revelationType": "مكية",
+    "totalVerses": 88
+  },
+  {
+    "id": 39,
+    "nameAr": "الزمر",
+    "nameEn": "Az-Zumar",
+    "revelationType": "مكية",
+    "totalVerses": 75
+  },
+  {
+    "id": 40,
+    "nameAr": "غافر",
+    "nameEn": "Ghafir",
+    "revelationType": "مكية",
+    "totalVerses": 85
+  },
+  {
+    "id": 41,
+    "nameAr": "فصلت",
+    "nameEn": "Fussilat",
+    "revelationType": "مكية",
+    "totalVerses": 54
+  },
+  {
+    "id": 42,
+    "nameAr": "الشورى",
+    "nameEn": "Ash-Shura",
+    "revelationType": "مكية",
+    "totalVerses": 53
+  },
+  {
+    "id": 43,
+    "nameAr": "الزخرف",
+    "nameEn": "Az-Zukhruf",
+    "revelationType": "مكية",
+    "totalVerses": 89
+  },
+  {
+    "id": 44,
+    "nameAr": "الدخان",
+    "nameEn": "Ad-Dukhan",
+    "revelationType": "مكية",
+    "totalVerses": 59
+  },
+  {
+    "id": 45,
+    "nameAr": "الجاثية",
+    "nameEn": "Al-Jathiya",
+    "revelationType": "مكية",
+    "totalVerses": 37
+  },
+  {
+    "id": 46,
+    "nameAr": "الأحقاف",
+    "nameEn": "Al-Ahqaf",
+    "revelationType": "مكية",
+    "totalVerses": 35
+  },
+  {
+    "id": 47,
+    "nameAr": "محمد",
+    "nameEn": "Muhammad",
+    "revelationType": "مدنية",
+    "totalVerses": 38
+  },
+  {
+    "id": 48,
+    "nameAr": "الفتح",
+    "nameEn": "Al-Fath",
+    "revelationType": "مدنية",
+    "totalVerses": 29
+  },
+  {
+    "id": 49,
+    "nameAr": "الحجرات",
+    "nameEn": "Al-Hujurat",
+    "revelationType": "مدنية",
+    "totalVerses": 18
+  },
+  {
+    "id": 50,
+    "nameAr": "ق",
+    "nameEn": "Qaf",
+    "revelationType": "مكية",
+    "totalVerses": 45
+  },
+  {
+    "id": 51,
+    "nameAr": "الذاريات",
+    "nameEn": "Az-Zariyat",
+    "revelationType": "مكية",
+    "totalVerses": 60
+  },
+  {
+    "id": 52,
+    "nameAr": "الطور",
+    "nameEn": "At-Tur",
+    "revelationType": "مكية",
+    "totalVerses": 49
+  },
+  {
+    "id": 53,
+    "nameAr": "النجم",
+    "nameEn": "An-Najm",
+    "revelationType": "مكية",
+    "totalVerses": 62
+  },
+  {
+    "id": 54,
+    "nameAr": "القمر",
+    "nameEn": "Al-Qamar",
+    "revelationType": "مكية",
+    "totalVerses": 55
+  },
+  {
+    "id": 55,
+    "nameAr": "الرحمن",
+    "nameEn": "Ar-Rahman",
+    "revelationType": "مدنية",
+    "totalVerses": 78
+  },
+  {
+    "id": 56,
+    "nameAr": "الواقعة",
+    "nameEn": "Al-Waqia",
+    "revelationType": "مكية",
+    "totalVerses": 96
+  },
+  {
+    "id": 57,
+    "nameAr": "الحديد",
+    "nameEn": "Al-Hadid",
+    "revelationType": "مدنية",
+    "totalVerses": 29
+  },
+  {
+    "id": 58,
+    "nameAr": "المجادلة",
+    "nameEn": "Al-Mujadilah",
+    "revelationType": "مدنية",
+    "totalVerses": 22
+  },
+  {
+    "id": 59,
+    "nameAr": "الحشر",
+    "nameEn": "Al-Hashr",
+    "revelationType": "مدنية",
+    "totalVerses": 24
+  },
+  {
+    "id": 60,
+    "nameAr": "الممتحنة",
+    "nameEn": "Al-Mumtahinah",
+    "revelationType": "مدنية",
+    "totalVerses": 13
+  },
+  {
+    "id": 61,
+    "nameAr": "الصف",
+    "nameEn": "As-Saff",
+    "revelationType": "مدنية",
+    "totalVerses": 14
+  },
+  {
+    "id": 62,
+    "nameAr": "الجمعة",
+    "nameEn": "Al-Jumu'ah",
+    "revelationType": "مدنية",
+    "totalVerses": 11
+  },
+  {
+    "id": 63,
+    "nameAr": "المنافقون",
+    "nameEn": "Al-Munafiqun",
+    "revelationType": "مدنية",
+    "totalVerses": 11
+  },
+  {
+    "id": 64,
+    "nameAr": "التغابن",
+    "nameEn": "At-Taghabun",
+    "revelationType": "مدنية",
+    "totalVerses": 18
+  },
+  {
+    "id": 65,
+    "nameAr": "الطلاق",
+    "nameEn": "At-Talaq",
+    "revelationType": "مدنية",
+    "totalVerses": 12
+  },
+  {
+    "id": 66,
+    "nameAr": "التحريم",
+    "nameEn": "At-Tahrim",
+    "revelationType": "مدنية",
+    "totalVerses": 12
+  },
+  {
+    "id": 67,
+    "nameAr": "الملك",
+    "nameEn": "Al-Mulk",
+    "revelationType": "مكية",
+    "totalVerses": 30
+  },
+  {
+    "id": 68,
+    "nameAr": "القلم",
+    "nameEn": "Al-Qalam",
+    "revelationType": "مكية",
+    "totalVerses": 52
+  },
+  {
+    "id": 69,
+    "nameAr": "الحاقة",
+    "nameEn": "Al-Haqqah",
+    "revelationType": "مكية",
+    "totalVerses": 52
+  },
+  {
+    "id": 70,
+    "nameAr": "المعارج",
+    "nameEn": "Al-Ma'arij",
+    "revelationType": "مكية",
+    "totalVerses": 44
+  },
+  {
+    "id": 71,
+    "nameAr": "نوح",
+    "nameEn": "Nuh",
+    "revelationType": "مكية",
+    "totalVerses": 28
+  },
+  {
+    "id": 72,
+    "nameAr": "الجن",
+    "nameEn": "Al-Jinn",
+    "revelationType": "مكية",
+    "totalVerses": 28
+  },
+  {
+    "id": 73,
+    "nameAr": "المزمل",
+    "nameEn": "Al-Muzzammil",
+    "revelationType": "مكية",
+    "totalVerses": 20
+  },
+  {
+    "id": 74,
+    "nameAr": "المدثر",
+    "nameEn": "Al-Muddaththir",
+    "revelationType": "مكية",
+    "totalVerses": 56
+  },
+  {
+    "id": 75,
+    "nameAr": "القيامة",
+    "nameEn": "Al-Qiyamah",
+    "revelationType": "مكية",
+    "totalVerses": 40
+  },
+  {
+    "id": 76,
+    "nameAr": "الإنسان",
+    "nameEn": "Al-Insan",
+    "revelationType": "مدنية",
+    "totalVerses": 31
+  },
+  {
+    "id": 77,
+    "nameAr": "المرسلات",
+    "nameEn": "Al-Mursalat",
+    "revelationType": "مكية",
+    "totalVerses": 50
+  },
+  {
+    "id": 78,
+    "nameAr": "النبأ",
+    "nameEn": "An-Naba",
+    "revelationType": "مكية",
+    "totalVerses": 40
+  },
+  {
+    "id": 79,
+    "nameAr": "النازعات",
+    "nameEn": "An-Naziat",
+    "revelationType": "مكية",
+    "totalVerses": 46
+  },
+  {
+    "id": 80,
+    "nameAr": "عبس",
+    "nameEn": "Abasa",
+    "revelationType": "مكية",
+    "totalVerses": 42
+  },
+  {
+    "id": 81,
+    "nameAr": "التكوير",
+    "nameEn": "At-Takwir",
+    "revelationType": "مكية",
+    "totalVerses": 29
+  },
+  {
+    "id": 82,
+    "nameAr": "الإنفطار",
+    "nameEn": "Al-Infitar",
+    "revelationType": "مكية",
+    "totalVerses": 19
+  },
+  {
+    "id": 83,
+    "nameAr": "المطففين",
+    "nameEn": "Al-Mutaffifin",
+    "revelationType": "مكية",
+    "totalVerses": 36
+  },
+  {
+    "id": 84,
+    "nameAr": "الإنشقاق",
+    "nameEn": "Al-Inshiqaq",
+    "revelationType": "مكية",
+    "totalVerses": 25
+  },
+  {
+    "id": 85,
+    "nameAr": "البروج",
+    "nameEn": "Al-Buruj",
+    "revelationType": "مكية",
+    "totalVerses": 22
+  },
+  {
+    "id": 86,
+    "nameAr": "الطارق",
+    "nameEn": "At-Tariq",
+    "revelationType": "مكية",
+    "totalVerses": 17
+  },
+  {
+    "id": 87,
+    "nameAr": "الأعلى",
+    "nameEn": "Al-Ala",
+    "revelationType": "مكية",
+    "totalVerses": 19
+  },
+  {
+    "id": 88,
+    "nameAr": "الغاشية",
+    "nameEn": "Al-Ghashiyah",
+    "revelationType": "مكية",
+    "totalVerses": 26
+  },
+  {
+    "id": 89,
+    "nameAr": "الفجر",
+    "nameEn": "Al-Fajr",
+    "revelationType": "مكية",
+    "totalVerses": 30
+  },
+  {
+    "id": 90,
+    "nameAr": "البلد",
+    "nameEn": "Al-Balad",
+    "revelationType": "مكية",
+    "totalVerses": 20
+  },
+  {
+    "id": 91,
+    "nameAr": "الشمس",
+    "nameEn": "Ash-Shams",
+    "revelationType": "مكية",
+    "totalVerses": 15
+  },
+  {
+    "id": 92,
+    "nameAr": "الليل",
+    "nameEn": "Al-Lail",
+    "revelationType": "مكية",
+    "totalVerses": 21
+  },
+  {
+    "id": 93,
+    "nameAr": "الضحى",
+    "nameEn": "Ad-Duha",
+    "revelationType": "مكية",
+    "totalVerses": 11
+  },
+  {
+    "id": 94,
+    "nameAr": "الشرح",
+    "nameEn": "Ash-Sharh",
+    "revelationType": "مكية",
+    "totalVerses": 8
+  },
+  {
+    "id": 95,
+    "nameAr": "التين",
+    "nameEn": "At-Tin",
+    "revelationType": "مكية",
+    "totalVerses": 8
+  },
+  {
+    "id": 96,
+    "nameAr": "العلق",
+    "nameEn": "Al-Alaq",
+    "revelationType": "مكية",
+    "totalVerses": 19
+  },
+  {
+    "id": 97,
+    "nameAr": "القدر",
+    "nameEn": "Al-Qadr",
+    "revelationType": "مكية",
+    "totalVerses": 5
+  },
+  {
+    "id": 98,
+    "nameAr": "البينة",
+    "nameEn": "Al-Bayinah",
+    "revelationType": "مدنية",
+    "totalVerses": 8
+  },
+  {
+    "id": 99,
+    "nameAr": "الزلزلة",
+    "nameEn": "Az-Zalzalah",
+    "revelationType": "مدنية",
+    "totalVerses": 8
+  },
+  {
+    "id": 100,
+    "nameAr": "العاديات",
+    "nameEn": "Al-Adiyat",
+    "revelationType": "مكية",
+    "totalVerses": 11
+  },
+  {
+    "id": 101,
+    "nameAr": "القارعة",
+    "nameEn": "Al-Qariah",
+    "revelationType": "مكية",
+    "totalVerses": 11
+  },
+  {
+    "id": 102,
+    "nameAr": "التكاثر",
+    "nameEn": "Al-Takathur",
+    "revelationType": "مكية",
+    "totalVerses": 8
+  },
+  {
+    "id": 103,
+    "nameAr": "العصر",
+    "nameEn": "Al-Asr",
+    "revelationType": "مكية",
+    "totalVerses": 3
+  },
+  {
+    "id": 104,
+    "nameAr": "الهمزة",
+    "nameEn": "Al-Humazah",
+    "revelationType": "مكية",
+    "totalVerses": 9
+  },
+  {
+    "id": 105,
+    "nameAr": "الفيل",
+    "nameEn": "Al-Fil",
+    "revelationType": "مكية",
+    "totalVerses": 5
+  },
+  {
+    "id": 106,
+    "nameAr": "قريش",
+    "nameEn": "Quraish",
+    "revelationType": "مكية",
+    "totalVerses": 4
+  },
+  {
+    "id": 107,
+    "nameAr": "الماعون",
+    "nameEn": "Al-Ma'un",
+    "revelationType": "مكية",
+    "totalVerses": 7
+  },
+  {
+    "id": 108,
+    "nameAr": "الكوثر",
+    "nameEn": "Al-Kauthar",
+    "revelationType": "مكية",
+    "totalVerses": 3
+  },
+  {
+    "id": 109,
+    "nameAr": "الكافرون",
+    "nameEn": "Al-Kafirun",
+    "revelationType": "مكية",
+    "totalVerses": 6
+  },
+  {
+    "id": 110,
+    "nameAr": "النصر",
+    "nameEn": "An-Nasr",
+    "revelationType": "مدنية",
+    "totalVerses": 3
+  },
+  {
+    "id": 111,
+    "nameAr": "المسد",
+    "nameEn": "Al-Masad",
+    "revelationType": "مكية",
+    "totalVerses": 5
+  },
+  {
+    "id": 112,
+    "nameAr": "الإخلاص",
+    "nameEn": "Al-Ikhlas",
+    "revelationType": "مكية",
+    "totalVerses": 4
+  },
+  {
+    "id": 113,
+    "nameAr": "الفلق",
+    "nameEn": "Al-Falaq",
+    "revelationType": "مكية",
+    "totalVerses": 5
+  },
+  {
+    "id": 114,
+    "nameAr": "الناس",
+    "nameEn": "An-Nas",
+    "revelationType": "مكية",
+    "totalVerses": 6
+  }
+]

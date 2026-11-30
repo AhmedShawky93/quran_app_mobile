@@ -42,7 +42,7 @@ class QuranRemoteDataSourceImpl implements QuranRemoteDataSource {
     final response = await apiClient.dio.get('quran/surahs/$surahId/verses');
     if (response.statusCode == 200) {
       return (response.data as List)
-          .map((json) => VerseModel.fromJson(json))
+          .map((json) => VerseModel.fromJson(json, surahId: surahId))
           .toList();
     } else {
       throw Exception('Failed to load verses');

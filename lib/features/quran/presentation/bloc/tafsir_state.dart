@@ -10,7 +10,15 @@ abstract class TafsirState extends Equatable {
 
 class TafsirInitial extends TafsirState {}
 
-class TafsirLoading extends TafsirState {}
+class TafsirLoading extends TafsirState {
+  final List<TafsirSource> sources;
+  final TafsirSource? selectedSource;
+
+  const TafsirLoading({this.sources = const [], this.selectedSource});
+
+  @override
+  List<Object?> get props => [sources, selectedSource];
+}
 
 class TafsirSourcesLoaded extends TafsirState {
   final List<TafsirSource> sources;
@@ -35,9 +43,11 @@ class VerseTafsirLoaded extends TafsirState {
 
 class TafsirError extends TafsirState {
   final String message;
+  final List<TafsirSource> sources;
+  final TafsirSource? selectedSource;
 
-  const TafsirError(this.message);
+  const TafsirError(this.message, {this.sources = const [], this.selectedSource});
 
   @override
-  List<Object?> get props => [message];
+  List<Object?> get props => [message, sources, selectedSource];
 }

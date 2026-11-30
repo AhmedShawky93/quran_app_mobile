@@ -1,4 +1,4 @@
-﻿import 'package:get_it/get_it.dart';
+import 'package:get_it/get_it.dart';
 import 'package:quran_app_mobile/core/network/api_client.dart';
 import 'package:quran_app_mobile/core/network/audio_player_service.dart';
 import 'package:quran_app_mobile/features/quran/data/datasources/quran_local_data_source.dart';
@@ -21,10 +21,15 @@ import 'package:quran_app_mobile/features/quran/presentation/bloc/bookmark_cubit
 import 'package:quran_app_mobile/features/quran/presentation/bloc/reading_progress_cubit.dart';
 import 'package:quran_app_mobile/features/auth/presentation/bloc/auth_cubit.dart';
 
+import 'package:quran_app_mobile/core/theme/theme_cubit.dart';
+import 'package:quran_app_mobile/features/quran/presentation/bloc/audio_player_cubit.dart';
+
 final sl = GetIt.instance;
 
 Future<void> init() async {
   // Core
+  sl.registerLazySingleton(() => ThemeCubit());
+  sl.registerLazySingleton(() => AudioPlayerCubit(sl(), sl()));
   sl.registerLazySingleton(() => ApiClient());
   sl.registerLazySingleton(() => AudioPlayerService());
 
@@ -34,7 +39,6 @@ Future<void> init() async {
 
   // Repository
   sl.registerLazySingleton<QuranRepository>(() => QuranRepositoryImpl(
-    remoteDataSource: sl(),
     localDataSource: sl(),
   ));
 
@@ -53,7 +57,7 @@ Future<void> init() async {
   sl.registerFactory(() => SurahCubit(sl()));
   sl.registerFactory(() => VerseCubit(sl()));
   sl.registerFactory(() => TafsirCubit(sl(), sl()));
-  sl.registerFactory(() => BookmarkCubit(sl(), sl(), sl()));
-  sl.registerFactory(() => ReadingProgressCubit(sl(), sl()));
+  sl.registerLazySingleton(() => BookmarkCubit(sl(), sl(), sl()));
+  sl.registerLazySingleton(() => ReadingProgressCubit(sl(), sl()));
   sl.registerFactory(() => AuthCubit(sl()));
 }

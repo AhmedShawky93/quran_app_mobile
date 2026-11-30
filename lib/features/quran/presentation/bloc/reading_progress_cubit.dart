@@ -1,6 +1,7 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:quran_app_mobile/features/quran/domain/usecases/save_reading_progress_usecase.dart';
 import 'package:quran_app_mobile/features/quran/domain/usecases/get_reading_progress_usecase.dart';
+import '../../domain/entities/reading_progress.dart';
 import 'reading_progress_state.dart';
 
 class ReadingProgressCubit extends Cubit<ReadingProgressState> {
@@ -22,7 +23,13 @@ class ReadingProgressCubit extends Cubit<ReadingProgressState> {
   Future<void> saveReadingProgress(String userId, int surahId, int verseId) async {
     try {
       await saveReadingProgressUseCase(userId, surahId, verseId);
-      emit(ReadingProgressLoaded(state is ReadingProgressLoaded ? (state as ReadingProgressLoaded).readingProgress : null)); // Optionally update state with new progress
+      final updatedProgress = ReadingProgress(
+        userId: userId,
+        lastSurahId: surahId,
+        lastVerseId: verseId,
+        updatedAt: DateTime.now(),
+      );
+      emit(ReadingProgressLoaded(updatedProgress));
     } catch (e) {
       emit(ReadingProgressError(e.toString()));
     }

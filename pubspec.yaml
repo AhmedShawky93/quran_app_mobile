@@ -26,7 +26,7 @@ dependencies:
   just_audio: ^0.9.36
   audio_session: ^0.1.19
   flutter_svg: ^2.0.10+1
-  share_plus: ^7.2.1
+  share_plus: ^9.0.0
   sqflite: ^2.3.3+1
   google_sign_in: ^6.2.1
 
@@ -39,3 +39,9 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/data/
+    - assets/data/surahs/
+    - assets/data/tafsir/muyassar/
+    - assets/data/tafsir/saadi/
+    - assets/images/sheikhs/

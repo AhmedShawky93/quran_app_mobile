@@ -1,0 +1,233 @@
+import 'dart:async';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:just_audio/just_audio.dart';
+import '../../../../core/network/audio_player_service.dart';
+import '../../data/datasources/quran_local_data_source.dart';
+import '../../data/models/reciter_model.dart';
+import 'audio_player_state.dart';
+
+class AudioPlayerCubit extends Cubit<AudioPlayerState> {
+  final AudioPlayerService _audioService;
+  final QuranLocalDataSource? _localDataSource;
+  StreamSubscription? _playerStateSubscription;
+  StreamSubscription? _positionSubscription;
+  StreamSubscription? _durationSubscription;
+  bool _isTransitioning = false;
+
+  static const List<int> surahVerseOffsets = [
+    0, 0, 7, 293, 493, 669, 789, 954, 1160, 1235, 1364, 1473, 1596, 1707, 1750, 1802,
+    1901, 2029, 2140, 2250, 2348, 2483, 2595, 2673, 2791, 2855, 2932, 3159, 3252, 3340,
+    3409, 3469, 3503, 3533, 3606, 3660, 3705, 3788, 3970, 4058, 4133, 4218, 4272, 4325,
+    4414, 4473, 4510, 4545, 4583, 4612, 4630, 4675, 4735, 4784, 4846, 4901, 4979, 5075,
+    5104, 5126, 5150, 5163, 5177, 5188, 5199, 5217, 5229, 5241, 5271, 5323, 5375, 5419,
+    5447, 5475, 5495, 5551, 5591, 5622, 5672, 5712, 5758, 5800, 5829, 5848, 5884, 5909,
+    5931, 5948, 5967, 5993, 6023, 6043, 6058, 6079, 6090, 6098, 6106, 6125, 6130, 6138,
+    6146, 6157, 6168, 6176, 6179, 6188, 6193, 6197, 6204, 6207, 6213, 6216, 6221, 6225, 6230,
+  ];
+
+  AudioPlayerCubit(this._audioService, [this._localDataSource]) : super(const AudioPlayerState()) {
+    _initStreams();
+  }
+
+  int getGlobalVerseId(int surahId, int verseNumber) {
+    if (surahId >= 1 && surahId < surahVerseOffsets.length) {
+      return surahVerseOffsets[surahId] + verseNumber;
+    }
+    return verseNumber;
+  }
+
+  int getTotalVerses(int surahId) {
+    if (surahId < 1 || surahId > 114) return 7;
+    if (surahId < 114) {
+      return surahVerseOffsets[surahId + 1] - surahVerseOffsets[surahId];
+    }
+    return 6236 - surahVerseOffsets[114];
+  }
+
+  void _initStreams() {
+    _playerStateSubscription = _audioService.playerStateStream.listen((playerState) {
+      final isPlaying = playerState.playing && playerState.processingState != ProcessingState.completed;
+      emit(state.copyWith(isPlaying: isPlaying));
+
+      if (playerState.processingState == ProcessingState.completed && !state.isRepeating) {
+        playNextVerse();
+      }
+    });
+
+    _positionSubscription = _audioService.positionStream.listen((position) {
+      emit(state.copyWith(position: position));
+    });
+
+    _durationSubscription = _audioService.durationStream.listen((duration) {
+      if (duration != null) {
+        emit(state.copyWith(duration: duration));
+      }
+    });
+  }
+
+  Future<void> playVerse({
+    required int surahId,
+    required int verseNumber,
+    int? verseId,
+    String? surahName,
+    String? verseText,
+    ReciterModel? reciter,
+  }) async {
+    final activeReciter = reciter ?? state.currentReciter;
+    final globalId = getGlobalVerseId(surahId, verseNumber);
+    final url = activeReciter.getAudioUrl(globalId);
+
+    emit(state.copyWith(
+      currentReciter: activeReciter,
+      surahId: surahId,
+      verseNumber: verseNumber,
+      surahName: surahName ?? state.surahName,
+      verseText: verseText ?? state.verseText,
+      isMiniPlayerVisible: true,
+      isPlaying: true,
+    ));
+
+    await _audioService.playUrl(url);
+    await _audioService.setSpeed(state.speed);
+    await _audioService.setLoop(state.isRepeating);
+  }
+
+  Future<void> playNextVerse() async {
+    if (_isTransitioning) return;
+    _isTransitioning = true;
+    try {
+      final curSurah = state.surahId;
+      final curVerse = state.verseNumber;
+      final totalVerses = getTotalVerses(curSurah);
+
+      int nextSurahId = curSurah;
+      int nextVerseNum = curVerse + 1;
+
+      if (nextVerseNum > totalVerses) {
+        if (nextSurahId < 114) {
+          nextSurahId++;
+          nextVerseNum = 1;
+        } else {
+          // Reached end of Quran
+          emit(state.copyWith(isPlaying: false));
+          return;
+        }
+      }
+
+      String nextSurahName = state.surahName;
+      String nextVerseText = 'الآية $nextVerseNum';
+
+      if (_localDataSource != null) {
+        try {
+          final surahs = await _localDataSource.getSurahs();
+          final surah = surahs.firstWhere((s) => s.id == nextSurahId, orElse: () => surahs.first);
+          nextSurahName = 'سورة ${surah.nameAr}';
+
+          final verses = await _localDataSource.getSurahVerses(nextSurahId);
+          final verse = verses.firstWhere(
+            (v) => v.verseNumber == nextVerseNum,
+            orElse: () => verses.first,
+          );
+          nextVerseText = verse.textUthmani;
+        } catch (_) {}
+      }
+
+      await playVerse(
+        surahId: nextSurahId,
+        verseNumber: nextVerseNum,
+        surahName: nextSurahName,
+        verseText: nextVerseText,
+      );
+    } finally {
+      _isTransitioning = false;
+    }
+  }
+
+  Future<void> playPreviousVerse() async {
+    if (_isTransitioning) return;
+    _isTransitioning = true;
+    try {
+      final curSurah = state.surahId;
+      final curVerse = state.verseNumber;
+
+      int prevSurahId = curSurah;
+      int prevVerseNum = curVerse - 1;
+
+      if (prevVerseNum < 1) {
+        if (prevSurahId > 1) {
+          prevSurahId--;
+          prevVerseNum = getTotalVerses(prevSurahId);
+        } else {
+          return;
+        }
+      }
+
+      String prevSurahName = state.surahName;
+      String prevVerseText = 'الآية $prevVerseNum';
+
+      if (_localDataSource != null) {
+        try {
+          final surahs = await _localDataSource.getSurahs();
+          final surah = surahs.firstWhere((s) => s.id == prevSurahId, orElse: () => surahs.first);
+          prevSurahName = 'سورة ${surah.nameAr}';
+
+          final verses = await _localDataSource.getSurahVerses(prevSurahId);
+          final verse = verses.firstWhere(
+            (v) => v.verseNumber == prevVerseNum,
+            orElse: () => verses.first,
+          );
+          prevVerseText = verse.textUthmani;
+        } catch (_) {}
+      }
+
+      await playVerse(
+        surahId: prevSurahId,
+        verseNumber: prevVerseNum,
+        surahName: prevSurahName,
+        verseText: prevVerseText,
+      );
+    } finally {
+      _isTransitioning = false;
+    }
+  }
+
+  Future<void> togglePlayPause() async {
+    if (state.isPlaying) {
+      await _audioService.pause();
+    } else {
+      await _audioService.play();
+    }
+  }
+
+  Future<void> seek(Duration position) async {
+    await _audioService.seek(position);
+  }
+
+  Future<void> changeSpeed(double speed) async {
+    emit(state.copyWith(speed: speed));
+    await _audioService.setSpeed(speed);
+  }
+
+  Future<void> toggleRepeat() async {
+    final newRepeat = !state.isRepeating;
+    emit(state.copyWith(isRepeating: newRepeat));
+    await _audioService.setLoop(newRepeat);
+  }
+
+  void setReciter(ReciterModel reciter) {
+    emit(state.copyWith(currentReciter: reciter));
+  }
+
+  void dismissMiniPlayer() {
+    _audioService.stop();
+    emit(state.copyWith(isMiniPlayerVisible: false, isPlaying: false));
+  }
+
+  @override
+  Future<void> close() {
+    _playerStateSubscription?.cancel();
+    _positionSubscription?.cancel();
+    _durationSubscription?.cancel();
+    return super.close();
+  }
+}

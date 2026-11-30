@@ -29,9 +29,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _loadReadingProgress() async {
     final authState = context.read<AuthCubit>().state;
-    if (authState is Authenticated) {
-      await context.read<ReadingProgressCubit>().loadReadingProgress(authState.token);
-    }
+    final userId = authState is Authenticated ? authState.token : 'guest';
+    await context.read<ReadingProgressCubit>().loadReadingProgress(userId);
   }
 
   @override
@@ -86,17 +85,13 @@ class _HomeScreenState extends State<HomeScreen> {
                                 BlocProvider(create: (context) => sl<VerseCubit>()..fetchVerses(surah.id)),
                                 BlocProvider(create: (context) {
                                   final authState = context.read<AuthCubit>().state;
-                                  if (authState is Authenticated) {
-                                    return sl<BookmarkCubit>()..fetchBookmarks(authState.token);
-                                  }
-                                  return sl<BookmarkCubit>();
+                                  final userId = authState is Authenticated ? authState.token : 'guest';
+                                  return sl<BookmarkCubit>()..fetchBookmarks(userId);
                                 }),
                                 BlocProvider(create: (context) {
                                   final authState = context.read<AuthCubit>().state;
-                                  if (authState is Authenticated) {
-                                    return sl<ReadingProgressCubit>()..loadReadingProgress(authState.token);
-                                  }
-                                  return sl<ReadingProgressCubit>();
+                                  final userId = authState is Authenticated ? authState.token : 'guest';
+                                  return sl<ReadingProgressCubit>()..loadReadingProgress(userId);
                                 }),
                               ],
                               child: SurahReaderScreen(
