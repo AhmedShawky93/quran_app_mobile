@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../mushaf/domain/mushaf_models.dart' show toArabicDigits;
+import '../data/adhan_planner.dart';
 import '../data/adhan_scheduler.dart';
 import '../domain/prayer_calculator.dart';
 
@@ -80,15 +81,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
     if (_adhanOn) _scheduleAdhan();
   }
 
-  Future<void> _scheduleAdhan() async {
-    await _adhan.schedule(
-      prayers: [
-        for (final entry in _times.ordered)
-          if (entry.name != 'الشروق') (name: entry.name, time: entry.time),
-      ],
-      city: _city.name,
-    );
-  }
+  Future<void> _scheduleAdhan() => rescheduleAdhan(_adhan, _city, askForExact: true);
 
   Future<void> _toggleAdhan(bool value) async {
     if (value) {

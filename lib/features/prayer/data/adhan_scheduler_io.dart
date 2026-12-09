@@ -115,9 +115,14 @@ class AdhanScheduler {
   Future<void> schedule({
     required List<PrayerSlot> prayers,
     required String city,
+    bool askForExact = true,
   }) async {
     if (!await _ensureReady()) return;
-    final exact = await ensureExactAlarms();
+    // At app start we never open the system settings page; we only use exact
+    // alarms if they are already allowed.
+    final exact = askForExact
+        ? await ensureExactAlarms()
+        : (await _android?.canScheduleExactNotifications() ?? true);
     try {
       await _plugin.cancelAll();
       final now = DateTime.now();

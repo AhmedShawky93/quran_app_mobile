@@ -15,6 +15,7 @@ class AdhanScheduler {
   Future<void> schedule({
     required List<PrayerSlot> prayers,
     required String city,
+    bool askForExact = true,
   }) async {}
 
   Future<void> showTest() async {}
