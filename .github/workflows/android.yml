@@ -21,26 +21,27 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - uses: subosito/flutter-action@v2
-        with:
-          flutter-version: '3.44.1'
-          channel: stable
-          cache: true
+      - name: Install Flutter
+        run: |
+          curl -sSL -o /tmp/flutter.tar.xz https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_3.44.1-stable.tar.xz
+          tar xf /tmp/flutter.tar.xz -C "$HOME"
+          echo "$HOME/flutter/bin" >> "$GITHUB_PATH"
 
-      - name: Resolve packages
+      - name: Flutter version
+        run: flutter --version
+
+      - name: Packages
         run: flutter pub get
 
       - name: Build debug APK
         run: flutter build apk --debug
 
-      - name: Publish APK to a release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: v0.2.0-mushaf
-          name: Mushaf reader (debug build)
-          body: |
-            صفحة المصحف الحقيقية ٦٠٤ صفحة بخط عثماني، مع الأذكار ومواقيت الصلاة والقبلة.
-
-            Debug build - install it directly on the phone (allow install from unknown sources).
-          files: build/app/outputs/flutter-apk/app-debug.apk
-          fail_on_unmatched_files: true
+      - name: Publish APK as a release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -la build/app/outputs/flutter-apk/
+          gh release delete v0.2.0-mushaf --yes --cleanup-tag || true
+          gh release create v0.2.0-mushaf build/app/outputs/flutter-apk/app-debug.apk \
+            --title "Mushaf reader - debug build" \
+            --notes "صفحة المصحف الحقيقية ٦٠٤ صفحة بخط عثماني، مع الأذكار ومواقيت الصلاة والقبلة. Debug build: install directly on the phone."
