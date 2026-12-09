@@ -29,6 +29,8 @@ dependencies:
   share_plus: ^9.0.0
   sqflite: ^2.3.3+1
   google_sign_in: ^6.2.1
+  flutter_local_notifications: ^18.0.1
+  timezone: ^0.10.1
 
 dev_dependencies:
   flutter_test:
@@ -44,4 +46,16 @@ flutter:
     - assets/data/surahs/
     - assets/data/tafsir/muyassar/
     - assets/data/tafsir/saadi/
+    - assets/data/mushaf/
+    - assets/data/mushaf/pages/
+    - assets/data/azkar.json
     - assets/images/sheikhs/
+  fonts:
+    - family: Amiri Quran
+      fonts:
+        - asset: assets/fonts/AmiriQuran-Regular.ttf
+    - family: Amiri
+      fonts:
+        - asset: assets/fonts/Amiri-Regular.ttf
+        - asset: assets/fonts/Amiri-Bold.ttf
+          weight: 700

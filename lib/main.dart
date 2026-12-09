@@ -20,6 +20,7 @@ import 'features/quran/data/models/reading_progress_model.dart';
 import 'features/quran/data/models/verse_model.dart';
 
 import 'features/auth/presentation/bloc/auth_cubit.dart';
+import 'features/prayer/data/adhan_planner.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -33,6 +34,9 @@ void main() async {
   Hive.registerAdapter(VerseModelAdapter());
 
   await di.init();
+
+  // Keep the queued adhan notifications topped up (no await: never delay start).
+  refreshAdhanOnStart();
 
   runApp(const QuranApp());
 }

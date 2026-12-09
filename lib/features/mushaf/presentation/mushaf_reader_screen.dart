@@ -1,0 +1,463 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+
+import '../../../core/di/service_locator.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../quran/domain/entities/surah.dart';
+import '../../quran/domain/entities/verse.dart';
+import '../../quran/domain/repositories/quran_repository.dart';
+import '../../quran/presentation/bloc/audio_player_cubit.dart';
+import '../../quran/presentation/bloc/bookmark_cubit.dart';
+import '../../quran/presentation/bloc/reading_progress_cubit.dart';
+import '../../quran/presentation/bloc/surah_cubit.dart';
+import '../../quran/presentation/bloc/surah_state.dart';
+import '../../quran/presentation/bloc/tafsir_cubit.dart';
+import '../../quran/presentation/widgets/ayah_share_launcher.dart';
+import '../../quran/presentation/widgets/tafsir_display_widget.dart';
+import '../data/mushaf_repository.dart';
+import '../domain/mushaf_models.dart';
+import 'mushaf_page_widget.dart';
+
+/// The 604-page mushaf reader. Swipe (or use the arrows) to turn pages; tap any
+/// word to reach tafsir, recitation, bookmark, reading mark and share.
+class MushafReaderScreen extends StatefulWidget {
+  final int? initialPage;
+  final int? initialSurahId;
+  final bool isTab;
+  final VoidCallback? onSwitchToVerses;
+
+  const MushafReaderScreen({
+    super.key,
+    this.initialPage,
+    this.initialSurahId,
+    this.isTab = false,
+    this.onSwitchToVerses,
+  });
+
+  @override
+  State<MushafReaderScreen> createState() => _MushafReaderScreenState();
+}
+
+class _MushafReaderScreenState extends State<MushafReaderScreen> {
+  final MushafRepository _repo = MushafRepository.instance;
+  final Map<int, Future<MushafPage>> _pageFutures = {};
+
+  MushafIndex? _index;
+  PageController? _controller;
+  int _page = 1;
+  String? _highlightVerseKey;
+
+  @override
+  void initState() {
+    super.initState();
+    _bootstrap();
+  }
+
+  Future<void> _bootstrap() async {
+    final index = await _repo.index();
+    var start = widget.initialPage ?? 1;
+    if (widget.initialSurahId != null) {
+      start = index.surahById(widget.initialSurahId!).startPage;
+    }
+    start = start.clamp(1, index.pages);
+    if (!mounted) return;
+    setState(() {
+      _index = index;
+      _page = start;
+      _controller = PageController(initialPage: start - 1);
+    });
+  }
+
+  @override
+  void dispose() {
+    _controller?.dispose();
+    super.dispose();
+  }
+
+  Future<MushafPage> _pageData(int number) {
+    return _pageFutures.putIfAbsent(number, () => _repo.page(number));
+  }
+
+  void _goToPage(int page) {
+    final index = _index;
+    if (index == null) return;
+    final target = page.clamp(1, index.pages);
+    _controller?.animateToPage(
+      target - 1,
+      duration: const Duration(milliseconds: 320),
+      curve: Curves.easeOutCubic,
+    );
+    setState(() => _page = target);
+  }
+
+  Surah _surahFor(int surahId) {
+    final state = context.read<SurahCubit>().state;
+    if (state is SurahLoaded) {
+      for (final s in state.surahs) {
+        if (s.id == surahId) return s;
+      }
+    }
+    final index = _index;
+    final name = index == null ? '' : index.surahById(surahId).name;
+    return Surah(id: surahId, nameAr: name, nameEn: '', revelationType: '', totalVerses: 0);
+  }
+
+  Future<void> _onVerseTap(String verseKey) async {
+    final parts = verseKey.split(':');
+    if (parts.length != 2) return;
+    final surahId = int.parse(parts[0]);
+    final verseNumber = int.parse(parts[1]);
+    setState(() => _highlightVerseKey = verseKey);
+
+    final surah = _surahFor(surahId);
+    Verse? verse;
+    try {
+      final verses = await sl<QuranRepository>().getSurahVerses(surahId);
+      for (final v in verses) {
+        if (v.verseNumber == verseNumber) {
+          verse = v;
+          break;
+        }
+      }
+      if (verse == null && verses.isNotEmpty) verse = verses.first;
+    } catch (_) {
+      verse = null;
+    }
+    if (!mounted) return;
+    context
+        .read<ReadingProgressCubit>()
+        .saveReadingProgress('default_user', surahId, verse?.id ?? verseNumber);
+    if (verse == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('تعذر تحميل الآية $verseNumber من سورة ${surah.nameAr}')),
+      );
+      return;
+    }
+    _showVerseActions(verse, surah);
+  }
+
+  void _showVerseActions(Verse verse, Surah surah) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) {
+        return Directionality(
+          textDirection: TextDirection.rtl,
+          child: Container(
+            margin: const EdgeInsets.all(10),
+            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
+            decoration: BoxDecoration(
+              color: isDark ? AppTheme.darkSurface : AppTheme.lightSurface,
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(
+                color: (isDark ? AppTheme.brightGold : AppTheme.deepGold).withValues(alpha: 0.5),
+              ),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
+                  child: Text(
+                    'سورة ${surah.nameAr} - الآية ${toArabicDigits(verse.verseNumber)}',
+                    style: TextStyle(
+                      fontFamily: 'Amiri',
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                      color: isDark ? AppTheme.brightGold : AppTheme.forestGreen,
+                    ),
+                  ),
+                ),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  children: [
+                    _sheetAction(
+                      icon: Icons.headphones_rounded,
+                      label: 'استماع',
+                      onTap: () {
+                        Navigator.pop(sheetContext);
+                        context.read<AudioPlayerCubit>().playVerse(
+                              surahId: surah.id,
+                              verseNumber: verse!.verseNumber,
+                              surahName: 'سورة ${surah.nameAr}',
+                              verseText: verse.textUthmani,
+                            );
+                      },
+                    ),
+                    _sheetAction(
+                      icon: Icons.menu_book_rounded,
+                      label: 'تفسير',
+                      onTap: () {
+                        Navigator.pop(sheetContext);
+                        _openTafsir(verse!, surah);
+                      },
+                    ),
+                    _sheetAction(
+                      icon: Icons.flag_rounded,
+                      label: 'فاصل القراءة',
+                      onTap: () {
+                        Navigator.pop(sheetContext);
+                        context
+                            .read<ReadingProgressCubit>()
+                            .saveReadingProgress('default_user', surah.id, verse!.verseNumber);
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              'تم تثبيت فاصل القراءة عند الآية (${verse.verseNumber}) من سورة ${surah.nameAr}',
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                    _sheetAction(
+                      icon: Icons.bookmark_border_rounded,
+                      label: 'حفظ',
+                      onTap: () {
+                        Navigator.pop(sheetContext);
+                        context.read<BookmarkCubit>().addBookmark('default_user', verse!.id);
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('تم حفظ الآية في العلامات المرجعية')),
+                        );
+                      },
+                    ),
+                    _sheetAction(
+                      icon: Icons.share_rounded,
+                      label: 'مشاركة',
+                      onTap: () {
+                        Navigator.pop(sheetContext);
+                        showAyahShare(context, verse!, surah);
+                      },
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _sheetAction({
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+  }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(14),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 22, color: isDark ? AppTheme.brightGold : AppTheme.deepEmerald),
+            const SizedBox(height: 4),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: isDark ? AppTheme.darkTextPrimary : AppTheme.lightTextPrimary,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _openTafsir(Verse verse, Surah surah) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (bottomSheetContext) => BlocProvider<TafsirCubit>(
+        create: (context) => sl<TafsirCubit>()..fetchTafsirSources(
+          autoLoadVerseId: verse.id,
+          surahId: surah.id,
+          verseNumber: verse.verseNumber,
+        ),
+        child: TafsirDisplayWidget(verse: verse, surah: surah),
+      ),
+    );
+  }
+
+  void _openJumpDialog() {
+    final index = _index;
+    if (index == null) return;
+    final controller = TextEditingController(text: '$_page');
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) {
+        return Directionality(
+          textDirection: TextDirection.rtl,
+          child: AlertDialog(
+            title: const Text('الانتقال إلى'),
+            content: SizedBox(
+              width: 320,
+              height: 400,
+              child: Column(
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: controller,
+                          keyboardType: TextInputType.number,
+                          decoration: const InputDecoration(
+                            labelText: 'رقم الصفحة (1 - 604)',
+                            border: OutlineInputBorder(),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      FilledButton(
+                        onPressed: () {
+                          final page = int.tryParse(controller.text.trim());
+                          Navigator.pop(dialogContext);
+                          if (page != null) _goToPage(page);
+                        },
+                        child: const Text('انتقال'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  const Align(
+                    alignment: Alignment.centerRight,
+                    child: Text('أو اختر سورة', style: TextStyle(fontWeight: FontWeight.bold)),
+                  ),
+                  const SizedBox(height: 6),
+                  Expanded(
+                    child: ListView.builder(
+                      itemCount: index.surahs.length,
+                      itemBuilder: (context, i) {
+                        final s = index.surahs[i];
+                        return ListTile(
+                          dense: true,
+                          title: Text('${s.id}. سورة ${s.name}'),
+                          subtitle: Text('صفحة ${s.startPage}'),
+                          onTap: () {
+                            Navigator.pop(dialogContext);
+                            _goToPage(s.startPage);
+                          },
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final index = _index;
+
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        backgroundColor: isDark ? AppTheme.darkBackground : const Color(0xFFEDE4CE),
+        appBar: AppBar(
+          automaticallyImplyLeading: !widget.isTab,
+          title: Text(
+            index == null ? 'المصحف الشريف' : 'سورة ${index.surahAtPage(_page).name}',
+            style: const TextStyle(fontFamily: 'Amiri', fontWeight: FontWeight.bold),
+          ),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.search_rounded),
+              tooltip: 'الانتقال لصفحة أو سورة',
+              onPressed: index == null ? null : _openJumpDialog,
+            ),
+            if (widget.onSwitchToVerses != null)
+              IconButton(
+                icon: const Icon(Icons.article_outlined),
+                tooltip: 'عرض الآيات آية آية',
+                onPressed: widget.onSwitchToVerses,
+              ),
+          ],
+        ),
+        body: index == null || _controller == null
+            ? const Center(child: CircularProgressIndicator())
+            : PageView.builder(
+                controller: _controller,
+                reverse: true,
+                itemCount: index.pages,
+                onPageChanged: (i) => setState(() {
+                  _page = i + 1;
+                  _highlightVerseKey = null;
+                }),
+                itemBuilder: (context, i) {
+                  final number = i + 1;
+                  return FutureBuilder<MushafPage>(
+                    future: _pageData(number),
+                    builder: (context, snapshot) {
+                      final page = snapshot.data;
+                      if (page == null) {
+                        return const Center(child: CircularProgressIndicator());
+                      }
+                      return MushafPageWidget(
+                        page: page,
+                        index: index,
+                        highlightVerseKey: _highlightVerseKey,
+                        dark: isDark,
+                        onVerseTap: _onVerseTap,
+                      );
+                    },
+                  );
+                },
+              ),
+        bottomNavigationBar: index == null
+            ? null
+            : Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                decoration: BoxDecoration(
+                  color: isDark ? AppTheme.darkSurface : AppTheme.lightSurface,
+                  border: Border(
+                    top: BorderSide(
+                      color: (isDark ? AppTheme.quranGold : AppTheme.lightCardBorder)
+                          .withValues(alpha: 0.5),
+                    ),
+                  ),
+                ),
+                child: SafeArea(
+                  top: false,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      IconButton(
+                        icon: const Icon(Icons.chevron_right_rounded),
+                        tooltip: 'الصفحة السابقة',
+                        onPressed: _page > 1 ? () => _goToPage(_page - 1) : null,
+                      ),
+                      Text(
+                        'صفحة ${toArabicDigits(_page)} من ${toArabicDigits(index.pages)}',
+                        style: TextStyle(
+                          fontFamily: 'Amiri',
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                          color: isDark ? AppTheme.brightGold : AppTheme.forestGreen,
+                        ),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.chevron_left_rounded),
+                        tooltip: 'الصفحة التالية',
+                        onPressed: _page < index.pages ? () => _goToPage(_page + 1) : null,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+      ),
+    );
+  }
+}

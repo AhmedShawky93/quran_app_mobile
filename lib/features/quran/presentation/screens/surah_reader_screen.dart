@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:share_plus/share_plus.dart';
 import '../../../../core/di/service_locator.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/theme_cubit.dart';
@@ -17,14 +16,16 @@ import '../bloc/reading_progress_cubit.dart';
 import '../bloc/reading_progress_state.dart';
 import '../bloc/audio_player_cubit.dart';
 import '../bloc/audio_player_state.dart';
+import '../../../mushaf/presentation/mushaf_reader_screen.dart';
 import '../widgets/tafsir_display_widget.dart';
-import '../widgets/ayah_share_modal.dart';
+import '../widgets/ayah_share_launcher.dart';
 
 class SurahReaderScreen extends StatefulWidget {
   final Surah surah;
   final int? initialVerseId;
   final bool isTab;
   final ValueChanged<Surah>? onSurahChanged;
+  final VoidCallback? onSwitchToMushaf;
 
   const SurahReaderScreen({
     super.key,
@@ -32,6 +33,7 @@ class SurahReaderScreen extends StatefulWidget {
     this.initialVerseId,
     this.isTab = false,
     this.onSurahChanged,
+    this.onSwitchToMushaf,
   });
 
   @override
@@ -278,6 +280,19 @@ class _SurahReaderScreenState extends State<SurahReaderScreen> {
                   }
                 },
               ),
+            IconButton(
+              icon: const Icon(Icons.auto_stories_rounded),
+              tooltip: 'عرض المصحف (صفحات)',
+              onPressed: widget.onSwitchToMushaf ??
+                  () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => MushafReaderScreen(
+                            initialSurahId: widget.surah.id,
+                          ),
+                        ),
+                      ),
+            ),
             IconButton(
               icon: const Icon(Icons.format_size),
               tooltip: 'الخط والتجويد',
@@ -590,7 +605,7 @@ class _SurahReaderScreenState extends State<SurahReaderScreen> {
                                               label: 'مشاركة',
                                               isDark: isDark,
                                               onTap: () {
-                                                AyahShareModal.show(context, verse, widget.surah);
+                                                showAyahShare(context, verse, widget.surah);
                                               },
                                             ),
                                           ],

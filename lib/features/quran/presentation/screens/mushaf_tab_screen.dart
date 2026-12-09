@@ -8,6 +8,7 @@ import '../bloc/reading_progress_cubit.dart';
 import '../bloc/reading_progress_state.dart';
 import '../bloc/verse_cubit.dart';
 import '../bloc/bookmark_cubit.dart';
+import '../../../mushaf/presentation/mushaf_reader_screen.dart';
 import 'surah_reader_screen.dart';
 
 class MushafTabScreen extends StatefulWidget {
@@ -20,6 +21,10 @@ class MushafTabScreen extends StatefulWidget {
 class _MushafTabScreenState extends State<MushafTabScreen> {
   Surah? _selectedSurah;
   int? _initialVerseId;
+
+  /// The mushaf page view is the default reading surface; the verse-by-verse
+  /// reader stays one tap away behind the toggle.
+  bool _mushafMode = true;
 
   @override
   Widget build(BuildContext context) {
@@ -56,6 +61,15 @@ class _MushafTabScreenState extends State<MushafTabScreen> {
                 }
               }
 
+              if (_mushafMode) {
+                return MushafReaderScreen(
+                  key: ValueKey('mushaf_page_${activeSurah.id}'),
+                  isTab: true,
+                  initialSurahId: activeSurah.id,
+                  onSwitchToVerses: () => setState(() => _mushafMode = false),
+                );
+              }
+
               return MultiBlocProvider(
                 key: ValueKey('mushaf_tab_${activeSurah.id}'),
                 providers: [
@@ -67,6 +81,7 @@ class _MushafTabScreenState extends State<MushafTabScreen> {
                   surah: activeSurah,
                   initialVerseId: activeVerse,
                   isTab: true,
+                  onSwitchToMushaf: () => setState(() => _mushafMode = true),
                   onSurahChanged: (newSurah) {
                     setState(() {
                       _selectedSurah = newSurah;
