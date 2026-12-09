@@ -13,11 +13,38 @@ import 'features/quran/presentation/bloc/bookmark_cubit.dart';
 import 'features/quran/presentation/bloc/reading_progress_cubit.dart';
 import 'features/quran/presentation/bloc/surah_cubit.dart';
 import 'features/mushaf/presentation/mushaf_reader_screen.dart';
+import 'features/azkar/data/azkar_repository.dart';
+import 'features/azkar/presentation/azkar_screens.dart';
+import 'features/prayer/presentation/prayer_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await di.init();
   runApp(const MushafPreviewApp());
+}
+
+Widget _home() {
+  final params = Uri.base.queryParameters;
+  switch (params['screen']) {
+    case 'azkar':
+      final cat = params['cat'];
+      if (cat == null) return const AzkarScreen();
+      return FutureBuilder<List<ZikrCategory>>(
+        future: AzkarRepository.instance.categories(),
+        builder: (context, snapshot) {
+          final categories = snapshot.data;
+          if (categories == null) return const Center(child: CircularProgressIndicator());
+          final match = categories.firstWhere((c) => c.id == cat, orElse: () => categories.first);
+          return AzkarCategoryScreen(category: match);
+        },
+      );
+    case 'prayer':
+      return const PrayerScreen();
+    default:
+      return MushafReaderScreen(
+        initialPage: int.tryParse(params['page'] ?? '') ?? 50,
+      );
+  }
 }
 
 class MushafPreviewApp extends StatelessWidget {
@@ -45,9 +72,7 @@ class MushafPreviewApp extends StatelessWidget {
         ],
         supportedLocales: const [Locale('ar', 'SA'), Locale('en', 'US')],
         locale: const Locale('ar', 'SA'),
-        home: MushafReaderScreen(
-          initialPage: int.tryParse(Uri.base.queryParameters['page'] ?? '') ?? 50,
-        ),
+        home: _home(),
       ),
     );
   }
