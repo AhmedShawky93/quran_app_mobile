@@ -126,16 +126,20 @@ class _PrayerScreenState extends State<PrayerScreen> {
     final hour = time.hour % 12 == 0 ? 12 : time.hour % 12;
     final minute = time.minute.toString().padLeft(2, '0');
     final suffix = time.hour < 12 ? 'ص' : 'م';
-    return '${toArabicDigits(hour)}:$minute $suffix';
+    // The clock is wrapped in an explicit left-to-right isolate so bidi cannot
+    // reorder the digit runs inside the surrounding Arabic sentence.
+    return '\u2066${toArabicDigits(hour)}:${toArabicDigits(minute)}\u2069 $suffix';
   }
+
+  String _num(int value) => '\u2066${toArabicDigits(value)}\u2069';
 
   String _countdown() {
     final h = _remaining.inHours;
     final m = _remaining.inMinutes % 60;
     final s = _remaining.inSeconds % 60;
-    if (h > 0) return 'بعد ${toArabicDigits(h)} س ${toArabicDigits(m)} د';
-    if (m > 0) return 'بعد ${toArabicDigits(m)} د ${toArabicDigits(s)} ث';
-    return 'بعد ${toArabicDigits(s)} ث';
+    if (h > 0) return 'بعد ${_num(h)} س ${_num(m)} د';
+    if (m > 0) return 'بعد ${_num(m)} د ${_num(s)} ث';
+    return 'بعد ${_num(s)} ث';
   }
 
   @override

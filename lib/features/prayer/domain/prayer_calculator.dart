@@ -102,7 +102,9 @@ class PrayerCalculator {
 
     double asrHourAngle(double shadow) {
       final angle = _deg(math.atan(1.0 / (shadow + math.tan(_rad((latitude - decl).abs())))));
-      return hourAngle(90.0 - angle);
+      // The Asr altitude is the shadow angle itself; hourAngle() takes the
+      // sun's angle below the horizon, so pass it negated.
+      return hourAngle(-angle);
     }
 
     final fajrH = hourAngle(fajrAngle);
