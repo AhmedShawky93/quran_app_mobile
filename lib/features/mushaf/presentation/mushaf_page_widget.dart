@@ -61,6 +61,18 @@ class _MushafPageWidgetState extends State<MushafPageWidget> {
     );
   }
 
+  /// The surah the page opens with, which is what the printed mushaf prints in
+  /// the top margin (a page can start one surah and end another).
+  MushafSurahInfo get _pageOpeningSurah {
+    for (final row in widget.page.rows) {
+      if (row.type == MushafRowType.text && row.tokens.isNotEmpty) {
+        final id = int.tryParse(row.tokens.first.verseKey.split(':').first);
+        if (id != null) return widget.index.surahById(id);
+      }
+    }
+    return widget.index.surahAtPage(widget.page.page);
+  }
+
   List<MushafRow> get _rows {
     final rows = widget.page.rows;
     if (widget.page.page != 1) return rows;
@@ -83,7 +95,7 @@ class _MushafPageWidgetState extends State<MushafPageWidget> {
     final ink = dark ? _inkDark : _ink;
     final gold = dark ? _goldDark : _gold;
     final green = dark ? _greenDark : _green;
-    final surah = widget.index.surahAtPage(widget.page.page);
+    final surah = _pageOpeningSurah;
 
     return Container(
       color: dark ? const Color(0xFF0B0A08) : const Color(0xFFE9DFC6),

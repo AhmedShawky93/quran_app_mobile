@@ -1,0 +1,46 @@
+name: Android APK
+
+on:
+  push:
+    branches:
+      - feature/mushaf-reader
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.1'
+          channel: stable
+          cache: true
+
+      - name: Resolve packages
+        run: flutter pub get
+
+      - name: Build debug APK
+        run: flutter build apk --debug
+
+      - name: Publish APK to a release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v0.2.0-mushaf
+          name: Mushaf reader (debug build)
+          body: |
+            صفحة المصحف الحقيقية ٦٠٤ صفحة بخط عثماني، مع الأذكار ومواقيت الصلاة والقبلة.
+
+            Debug build - install it directly on the phone (allow install from unknown sources).
+          files: build/app/outputs/flutter-apk/app-debug.apk
+          fail_on_unmatched_files: true

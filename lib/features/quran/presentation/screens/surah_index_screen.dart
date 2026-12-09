@@ -3,6 +3,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/di/service_locator.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/theme_cubit.dart';
+import '../../../azkar/presentation/azkar_screens.dart';
+import '../../../prayer/presentation/prayer_screen.dart';
 import '../../domain/entities/surah.dart';
 import '../bloc/surah_cubit.dart';
 import '../bloc/surah_state.dart';
@@ -93,6 +95,28 @@ class _SurahIndexScreenState extends State<SurahIndexScreen> {
             ),
           ),
           actions: [
+            IconButton(
+              icon: Icon(
+                Icons.mosque_rounded,
+                color: isDark ? AppTheme.brightGold : AppTheme.forestGreen,
+              ),
+              tooltip: 'مواقيت الصلاة والقبلة',
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const PrayerScreen()),
+              ),
+            ),
+            IconButton(
+              icon: Icon(
+                Icons.auto_stories_rounded,
+                color: isDark ? AppTheme.brightGold : AppTheme.forestGreen,
+              ),
+              tooltip: 'الأذكار',
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const AzkarScreen()),
+              ),
+            ),
             IconButton(
               icon: Icon(
                 isDark ? Icons.light_mode : Icons.dark_mode,
