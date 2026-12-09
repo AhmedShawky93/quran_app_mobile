@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../mushaf/domain/mushaf_models.dart' show toArabicDigits;
+import '../data/adhan_scheduler.dart';
 import '../domain/prayer_calculator.dart';
 
 /// Prayer times for the chosen city plus the qibla direction. Everything is
@@ -19,6 +20,10 @@ class PrayerScreen extends StatefulWidget {
 
 class _PrayerScreenState extends State<PrayerScreen> {
   static const _prefsKey = 'prayer_city';
+  static const _adhanKey = 'adhan_enabled';
+
+  final AdhanScheduler _adhan = createAdhanScheduler();
+  bool _adhanOn = false;
 
   PrayerCity _city = kPrayerCities.first;
   PrayerTimes _times = PrayerCalculator.compute(
@@ -47,7 +52,9 @@ class _PrayerScreenState extends State<PrayerScreen> {
   Future<void> _loadCity() async {
     final prefs = await SharedPreferences.getInstance();
     final name = prefs.getString(_prefsKey);
+    final adhanOn = prefs.getBool(_adhanKey) ?? false;
     if (!mounted) return;
+    setState(() => _adhanOn = adhanOn);
     if (name != null) {
       for (final city in kPrayerCities) {
         if (city.name == name) {
@@ -70,6 +77,67 @@ class _PrayerScreenState extends State<PrayerScreen> {
       tzOffsetHours: _city.tzOffsetHours,
     );
     _tick();
+    if (_adhanOn) _scheduleAdhan();
+  }
+
+  Future<void> _scheduleAdhan() async {
+    await _adhan.schedule(
+      prayers: [
+        for (final entry in _times.ordered)
+          if (entry.name != 'الشروق') (name: entry.name, time: entry.time),
+      ],
+      city: _city.name,
+    );
+  }
+
+  Future<void> _toggleAdhan(bool value) async {
+    if (value) {
+      final agreed = await _explainAdhan();
+      if (!agreed) return;
+    }
+    setState(() => _adhanOn = value);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_adhanKey, value);
+    if (value) {
+      await _adhan.ensurePermission();
+      await _scheduleAdhan();
+    } else {
+      await _adhan.cancel();
+    }
+  }
+
+  /// Says what the switch will ask for before the system dialog appears.
+  Future<bool> _explainAdhan() async {
+    final agreed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: const Text('تنبيه الأذان', style: TextStyle(fontFamily: 'Amiri')),
+          content: const Text(
+            'سيطلب الهاتف السماح بالإشعارات، ثم السماح بالمنبهات الدقيقة حتى يصل التنبيه في وقته. '
+            'التنبيه يعمل بصوت المنبه، أي يصل حتى لو كان الهاتف صامتًا.',
+            style: TextStyle(fontFamily: 'Amiri', fontSize: 15, height: 1.6),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('لاحقًا'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('متابعة'),
+            ),
+          ],
+        ),
+      ),
+    );
+    return agreed ?? false;
+  }
+
+  Future<void> _testAdhan() async {
+    await _adhan.ensurePermission();
+    await _adhan.showTest();
   }
 
   void _tick() {
@@ -223,6 +291,38 @@ class _PrayerScreenState extends State<PrayerScreen> {
                           color: entry.name == _nextName ? accent : null,
                         ),
                       ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            Card(
+              child: Column(
+                children: [
+                  SwitchListTile(
+                    value: _adhanOn,
+                    onChanged: _adhan.isSupported ? _toggleAdhan : null,
+                    secondary: const Icon(Icons.notifications_active_outlined),
+                    title: const Text(
+                      'تنبيه الأذان',
+                      style: TextStyle(fontFamily: 'Amiri', fontSize: 17),
+                    ),
+                    subtitle: Text(
+                      _adhan.isSupported
+                          ? 'إشعار عند دخول وقت كل صلاة'
+                          : 'متاح في تطبيق الهاتف فقط',
+                      style: const TextStyle(fontSize: 13),
+                    ),
+                  ),
+                  if (_adhanOn)
+                    ListTile(
+                      dense: true,
+                      leading: const Icon(Icons.play_circle_outline),
+                      title: const Text(
+                        'تجربة التنبيه الآن',
+                        style: TextStyle(fontFamily: 'Amiri', fontSize: 15),
+                      ),
+                      onTap: _testAdhan,
                     ),
                 ],
               ),

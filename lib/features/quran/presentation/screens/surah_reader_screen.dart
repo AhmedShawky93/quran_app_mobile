@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:share_plus/share_plus.dart';
 import '../../../../core/di/service_locator.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/theme_cubit.dart';
@@ -19,7 +18,7 @@ import '../bloc/audio_player_cubit.dart';
 import '../bloc/audio_player_state.dart';
 import '../../../mushaf/presentation/mushaf_reader_screen.dart';
 import '../widgets/tafsir_display_widget.dart';
-import '../widgets/ayah_share_modal.dart';
+import '../widgets/ayah_share_launcher.dart';
 
 class SurahReaderScreen extends StatefulWidget {
   final Surah surah;
@@ -606,7 +605,7 @@ class _SurahReaderScreenState extends State<SurahReaderScreen> {
                                               label: 'مشاركة',
                                               isDark: isDark,
                                               onTap: () {
-                                                AyahShareModal.show(context, verse, widget.surah);
+                                                showAyahShare(context, verse, widget.surah);
                                               },
                                             ),
                                           ],
