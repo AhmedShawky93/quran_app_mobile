@@ -17,6 +17,7 @@ import '../bloc/reading_progress_cubit.dart';
 import '../bloc/reading_progress_state.dart';
 import '../bloc/audio_player_cubit.dart';
 import '../bloc/audio_player_state.dart';
+import '../../../mushaf/presentation/mushaf_reader_screen.dart';
 import '../widgets/tafsir_display_widget.dart';
 import '../widgets/ayah_share_modal.dart';
 
@@ -25,6 +26,7 @@ class SurahReaderScreen extends StatefulWidget {
   final int? initialVerseId;
   final bool isTab;
   final ValueChanged<Surah>? onSurahChanged;
+  final VoidCallback? onSwitchToMushaf;
 
   const SurahReaderScreen({
     super.key,
@@ -32,6 +34,7 @@ class SurahReaderScreen extends StatefulWidget {
     this.initialVerseId,
     this.isTab = false,
     this.onSurahChanged,
+    this.onSwitchToMushaf,
   });
 
   @override
@@ -278,6 +281,19 @@ class _SurahReaderScreenState extends State<SurahReaderScreen> {
                   }
                 },
               ),
+            IconButton(
+              icon: const Icon(Icons.auto_stories_rounded),
+              tooltip: 'عرض المصحف (صفحات)',
+              onPressed: widget.onSwitchToMushaf ??
+                  () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => MushafReaderScreen(
+                            initialSurahId: widget.surah.id,
+                          ),
+                        ),
+                      ),
+            ),
             IconButton(
               icon: const Icon(Icons.format_size),
               tooltip: 'الخط والتجويد',
