@@ -35,12 +35,17 @@ class MushafReaderScreen extends StatefulWidget {
   final bool isTab;
   final VoidCallback? onSwitchToVerses;
 
+  /// Where a page comes from. Defaults to the bundled mushaf; tests pass their
+  /// own to exercise the failure path.
+  final Future<MushafPage> Function(int page)? loadPage;
+
   const MushafReaderScreen({
     super.key,
     this.initialPage,
     this.initialSurahId,
     this.isTab = false,
     this.onSwitchToVerses,
+    this.loadPage,
   });
 
   @override
@@ -59,6 +64,7 @@ class _MushafReaderScreenState extends State<MushafReaderScreen> {
   int _page = 1;
   String? _highlightVerseKey;
   bool _pageTurnLocked = false;
+  bool _indexFailed = false;
 
   @override
   void initState() {
@@ -72,8 +78,16 @@ class _MushafReaderScreenState extends State<MushafReaderScreen> {
   }
 
   Future<void> _bootstrap() async {
+    if (mounted) setState(() => _indexFailed = false);
     await _bookmarks.ensureLoaded();
-    final index = await _repo.index();
+    MushafIndex index;
+    try {
+      index = await _repo.index();
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _indexFailed = true);
+      return;
+    }
     var start = widget.initialPage ?? _bookmarks.lastPage ?? 1;
     if (widget.initialSurahId != null) {
       start = index.surahById(widget.initialSurahId!).startPage;
@@ -87,6 +101,13 @@ class _MushafReaderScreenState extends State<MushafReaderScreen> {
     });
   }
 
+  /// Drops the cached failure and asks for the page again.
+  void _retryPage(int number) {
+    setState(() {
+      _pageFutures.remove(number);
+    });
+  }
+
   @override
   void dispose() {
     _bookmarks.removeListener(_onBookmarksChanged);
@@ -96,7 +117,8 @@ class _MushafReaderScreenState extends State<MushafReaderScreen> {
   }
 
   Future<MushafPage> _pageData(int number) {
-    return _pageFutures.putIfAbsent(number, () => _repo.page(number));
+    final loader = widget.loadPage ?? _repo.page;
+    return _pageFutures.putIfAbsent(number, () => loader(number));
   }
 
   void _goToPage(int page) {
@@ -306,6 +328,52 @@ class _MushafReaderScreenState extends State<MushafReaderScreen> {
       return;
     }
     _showVerseActions(verse, surah);
+  }
+
+  /// A page that will not load says so, with a way out, instead of spinning
+  /// forever.
+  Widget _problem({
+    required String message,
+    required String hint,
+    required VoidCallback onRetry,
+  }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final accent = isDark ? AppTheme.brightGold : AppTheme.forestGreen;
+    final secondary = isDark ? AppTheme.darkTextSecondary : AppTheme.lightTextSecondary;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(28),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.menu_book_outlined, size: 46, color: accent),
+            const SizedBox(height: 14),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontFamily: 'Amiri',
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: accent,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              hint,
+              textAlign: TextAlign.center,
+              style: TextStyle(fontFamily: 'Amiri', fontSize: 14, color: secondary),
+            ),
+            const SizedBox(height: 16),
+            FilledButton(
+              onPressed: () => onRetry(),
+              style: FilledButton.styleFrom(backgroundColor: accent),
+              child: const Text('إعادة المحاولة', style: TextStyle(fontFamily: 'Amiri')),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   void _showVerseActions(Verse verse, Surah surah) {
@@ -888,7 +956,13 @@ class _MushafReaderScreenState extends State<MushafReaderScreen> {
               ),
           ],
         ),
-        body: index == null || _controller == null
+        body: _indexFailed
+            ? _problem(
+                message: 'تعذر فتح المصحف',
+                hint: 'ملفات المصحف موجودة داخل التطبيق، فإن تكرر هذا فأعد تشغيله.',
+                onRetry: _bootstrap,
+              )
+            : index == null || _controller == null
             ? const Center(child: CircularProgressIndicator())
             : PageView.builder(
                 controller: _controller,
@@ -903,6 +977,13 @@ class _MushafReaderScreenState extends State<MushafReaderScreen> {
                   return FutureBuilder<MushafPage>(
                     future: _pageData(number),
                     builder: (context, snapshot) {
+                      if (snapshot.hasError) {
+                        return _problem(
+                          message: 'تعذر تحميل الصفحة ${toArabicDigits(number)}',
+                          hint: 'الصفحة لم تُقرأ من ملفات التطبيق.',
+                          onRetry: () => _retryPage(number),
+                        );
+                      }
                       final page = snapshot.data;
                       if (page == null) {
                         return const Center(child: CircularProgressIndicator());
