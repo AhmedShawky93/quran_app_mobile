@@ -19,6 +19,7 @@ import '../bloc/audio_player_state.dart';
 import '../../../mushaf/presentation/mushaf_reader_screen.dart';
 import '../widgets/tafsir_display_widget.dart';
 import '../widgets/ayah_share_launcher.dart';
+import '../widgets/similar_verses_sheet.dart';
 
 class SurahReaderScreen extends StatefulWidget {
   final Surah surah;
@@ -599,7 +600,30 @@ class _SurahReaderScreenState extends State<SurahReaderScreen> {
                                                 );
                                               },
                                             ),
-                                            // 5. مشاركة
+                                            // 5. متشابهات
+                                            _buildFloatingAction(
+                                              icon: Icons.compare_arrows_rounded,
+                                              label: 'متشابهات',
+                                              isDark: isDark,
+                                              onTap: () {
+                                                showSimilarVerses(
+                                                  context,
+                                                  verseText: verse.textUthmani,
+                                                  surahNameAr: widget.surah.nameAr,
+                                                  verseNumber: verse.verseNumber,
+                                                  surahId: widget.surah.id,
+                                                  onPlay: (similar) {
+                                                    context.read<AudioPlayerCubit>().playVerse(
+                                                          surahId: similar.surahId,
+                                                          verseNumber: similar.verseNumber,
+                                                          surahName: 'سورة ${similar.surahNameAr}',
+                                                          verseText: similar.text,
+                                                        );
+                                                  },
+                                                );
+                                              },
+                                            ),
+                                            // 6. مشاركة
                                             _buildFloatingAction(
                                               icon: Icons.share,
                                               label: 'مشاركة',

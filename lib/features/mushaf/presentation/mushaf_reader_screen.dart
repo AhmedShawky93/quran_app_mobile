@@ -16,6 +16,7 @@ import '../../quran/presentation/bloc/surah_cubit.dart';
 import '../../quran/presentation/bloc/surah_state.dart';
 import '../../quran/presentation/bloc/tafsir_cubit.dart';
 import '../../quran/presentation/widgets/ayah_share_launcher.dart';
+import '../../quran/presentation/widgets/similar_verses_sheet.dart';
 import '../../quran/presentation/widgets/tafsir_display_widget.dart';
 import '../data/mushaf_bookmarks_store.dart';
 import '../data/mushaf_repository.dart';
@@ -400,6 +401,14 @@ class _MushafReaderScreenState extends State<MushafReaderScreen> {
                       },
                     ),
                     _sheetAction(
+                      icon: Icons.compare_arrows_rounded,
+                      label: 'متشابهات',
+                      onTap: () {
+                        Navigator.pop(sheetContext);
+                        _openSimilarVerses(verse, surah);
+                      },
+                    ),
+                    _sheetAction(
                       icon: Icons.repeat_rounded,
                       label: 'تكرار',
                       onTap: () {
@@ -422,6 +431,24 @@ class _MushafReaderScreenState extends State<MushafReaderScreen> {
             ),
           ),
         );
+      },
+    );
+  }
+
+  Future<void> _openSimilarVerses(Verse verse, Surah surah) {
+    return showSimilarVerses(
+      context,
+      verseText: verse.textUthmani,
+      surahNameAr: surah.nameAr,
+      verseNumber: verse.verseNumber,
+      surahId: surah.id,
+      onPlay: (similar) {
+        context.read<AudioPlayerCubit>().playVerse(
+              surahId: similar.surahId,
+              verseNumber: similar.verseNumber,
+              surahName: 'سورة ${similar.surahNameAr}',
+              verseText: similar.text,
+            );
       },
     );
   }
