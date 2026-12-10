@@ -7,6 +7,16 @@ import 'package:share_plus/share_plus.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../domain/entities/surah.dart';
 import '../../domain/entities/verse.dart';
+import 'ayah_share_card.dart';
+
+String _arabicDigits(Object value) {
+  const digits = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
+  return value
+      .toString()
+      .split('')
+      .map((c) => int.tryParse(c) == null ? c : digits[int.parse(c)])
+      .join();
+}
 
 class AyahShareModal extends StatefulWidget {
   final Verse verse;
@@ -59,7 +69,7 @@ class _AyahShareModalState extends State<AyahShareModal> {
 
       final pngBytes = byteData.buffer.asUint8List();
       final tempDir = await getTemporaryDirectory();
-      final filePath = '${tempDir.path}/ayah_${widget.surah.id}_${widget.verse.verseNumber}.png';
+      final filePath = '${tempDir.path}/quran_${widget.surah.id}_${widget.verse.verseNumber}.png';
       final file = File(filePath);
       await file.writeAsBytes(pngBytes);
 
@@ -67,7 +77,8 @@ class _AyahShareModalState extends State<AyahShareModal> {
         Navigator.pop(context);
         await Share.shareXFiles(
           [XFile(file.path)],
-          text: '﴿${widget.verse.textUthmani}﴾\n[سورة ${widget.surah.nameAr} - الآية ${widget.verse.verseNumber}]\nتطبيق قرآن مجيد',
+          text:
+              '﴿${widget.verse.textUthmani}﴾\n[سورة ${widget.surah.nameAr} - الآية ${_arabicDigits(widget.verse.verseNumber)}]\nتطبيق قرآن مجيد',
         );
       }
     } catch (e) {
@@ -89,7 +100,7 @@ class _AyahShareModalState extends State<AyahShareModal> {
   void _shareAsText() {
     Navigator.pop(context);
     Share.share(
-      '﴿${widget.verse.textUthmani}﴾\n\n[سورة ${widget.surah.nameAr} - الآية ${widget.verse.verseNumber}]\nتطبيق قرآن مجيد 📖',
+      '﴿${widget.verse.textUthmani}﴾\n\n[سورة ${widget.surah.nameAr} - الآية ${_arabicDigits(widget.verse.verseNumber)}]\nتطبيق قرآن مجيد',
     );
   }
 
@@ -108,7 +119,7 @@ class _AyahShareModalState extends State<AyahShareModal> {
           borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.3),
+              color: Colors.black.withValues(alpha: 0.3),
               blurRadius: 20,
               offset: const Offset(0, -4),
             ),
@@ -127,7 +138,7 @@ class _AyahShareModalState extends State<AyahShareModal> {
                   height: 4,
                   margin: const EdgeInsets.only(bottom: 14),
                   decoration: BoxDecoration(
-                    color: Colors.grey.withOpacity(0.4),
+                    color: Colors.grey.withValues(alpha: 0.4),
                     borderRadius: BorderRadius.circular(10),
                   ),
                 ),
@@ -137,23 +148,28 @@ class _AyahShareModalState extends State<AyahShareModal> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.share_rounded,
-                        color: isDark ? AppTheme.brightGold : AppTheme.deepGold,
-                        size: 22,
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        'مشاركة الآية الكريمة',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                          color: isDark ? AppTheme.brightGold : AppTheme.forestGreen,
+                  Expanded(
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.share_rounded,
+                          color: isDark ? AppTheme.brightGold : AppTheme.deepGold,
+                          size: 22,
                         ),
-                      ),
-                    ],
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(
+                            'مشاركة الآية الكريمة',
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                              color: isDark ? AppTheme.brightGold : AppTheme.forestGreen,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                   IconButton(
                     icon: const Icon(Icons.close),
@@ -164,217 +180,105 @@ class _AyahShareModalState extends State<AyahShareModal> {
 
               const SizedBox(height: 12),
 
-              // Card Preview (Captured by RepaintBoundary)
-              RepaintBoundary(
-                key: _cardKey,
-                child: Container(
-                  padding: const EdgeInsets.all(22),
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [
-                        Color(0xFF09372B),
-                        Color(0xFF052119),
-                      ],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
+              // Card Preview (Captured by RepaintBoundary). The shadow sits on
+              // the wrapper so the PNG has crisp edges.
+              Container(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(22),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.25),
+                      blurRadius: 12,
+                      offset: const Offset(0, 4),
                     ),
-                    borderRadius: BorderRadius.circular(22),
-                    border: Border.all(
-                      color: const Color(0xFFC9A24D),
-                      width: 2.2,
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withOpacity(0.25),
-                        blurRadius: 12,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      // Ornate Header Frame
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Container(
-                            height: 1,
-                            width: 32,
-                            color: const Color(0xFFC9A24D).withOpacity(0.6),
-                          ),
-                          const SizedBox(width: 8),
-                          const Text(
-                            '۞',
-                            style: TextStyle(
-                              color: Color(0xFFE0C070),
-                              fontSize: 14,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          const Text(
-                            'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ',
-                            style: TextStyle(
-                              color: Color(0xFFE0C070),
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                              fontFamilyFallback: AppTheme.arabicFontFallback,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          const Text(
-                            '۞',
-                            style: TextStyle(
-                              color: Color(0xFFE0C070),
-                              fontSize: 14,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Container(
-                            height: 1,
-                            width: 32,
-                            color: const Color(0xFFC9A24D).withOpacity(0.6),
-                          ),
-                        ],
-                      ),
-
-                      const SizedBox(height: 18),
-
-                      // Quranic Ayah Text in Uthmani Script
-                      Text(
-                        '﴿ ${widget.verse.textUthmani} ﴾',
-                        textAlign: TextAlign.center,
-                        textDirection: TextDirection.rtl,
-                        style: const TextStyle(
-                          color: Color(0xFFFBF8EE),
-                          fontSize: 22,
-                          height: 2.1,
-                          fontWeight: FontWeight.w600,
-                          fontFamilyFallback: AppTheme.arabicFontFallback,
-                        ),
-                      ),
-
-                      const SizedBox(height: 18),
-
-                      // Divider
-                      Container(
-                        height: 1,
-                        margin: const EdgeInsets.symmetric(horizontal: 20),
-                        color: const Color(0xFFC9A24D).withOpacity(0.4),
-                      ),
-
-                      const SizedBox(height: 12),
-
-                      // Footer Reference and Branding
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFC9A24D).withOpacity(0.18),
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(
-                                color: const Color(0xFFC9A24D).withOpacity(0.6),
-                                width: 1,
-                              ),
-                            ),
-                            child: Text(
-                              'سورة ${widget.surah.nameAr} • الآية ${widget.verse.verseNumber}',
-                              style: const TextStyle(
-                                color: Color(0xFFE0C070),
-                                fontSize: 13,
-                                fontWeight: FontWeight.bold,
-                                fontFamilyFallback: AppTheme.arabicFontFallback,
-                              ),
-                            ),
-                          ),
-                          const Text(
-                            'قرآن مجيد 📖',
-                            style: TextStyle(
-                              color: Color(0xFF9EABA4),
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              fontFamilyFallback: AppTheme.arabicFontFallback,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
+                  ],
+                ),
+                child: RepaintBoundary(
+                  key: _cardKey,
+                  child: AyahShareCard(verse: widget.verse, surah: widget.surah),
                 ),
               ),
 
               const SizedBox(height: 20),
 
-              // Action Buttons
-              Row(
-                children: [
-                  // 1. Share as Image
-                  Expanded(
-                    flex: 3,
-                    child: ElevatedButton.icon(
-                      onPressed: _isGeneratingImage ? null : _shareAsImage,
-                      icon: _isGeneratingImage
-                          ? const SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Color(0xFF0D4A3A),
-                              ),
-                            )
-                          : const Icon(Icons.image_outlined, color: Color(0xFF0D4A3A)),
-                      label: Text(
-                        _isGeneratingImage ? 'جاري إنشاء البطاقة...' : 'مشاركة كبطاقة مصورة',
-                        style: const TextStyle(
-                          color: Color(0xFF0D4A3A),
-                          fontWeight: FontWeight.bold,
-                          fontSize: 14,
-                        ),
-                      ),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFFE0C070),
-                        padding: const EdgeInsets.symmetric(vertical: 13),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        elevation: 2,
+              // Action Buttons. On a narrow phone the two buttons do not fit
+              // side by side, so they stack instead of overflowing.
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final imageButton = ElevatedButton.icon(
+                    onPressed: _isGeneratingImage ? null : _shareAsImage,
+                    icon: _isGeneratingImage
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Color(0xFF0D4A3A),
+                            ),
+                          )
+                        : const Icon(Icons.image_outlined, color: Color(0xFF0D4A3A)),
+                    label: Text(
+                      _isGeneratingImage ? 'جاري إنشاء البطاقة...' : 'مشاركة كبطاقة مصورة',
+                      style: const TextStyle(
+                        color: Color(0xFF0D4A3A),
+                        fontWeight: FontWeight.bold,
+                        fontSize: 14,
                       ),
                     ),
-                  ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFFE0C070),
+                      padding: const EdgeInsets.symmetric(vertical: 13),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      elevation: 2,
+                    ),
+                  );
 
-                  const SizedBox(width: 10),
-
-                  // 2. Share as Text
-                  Expanded(
-                    flex: 2,
-                    child: OutlinedButton.icon(
-                      onPressed: _isGeneratingImage ? null : _shareAsText,
-                      icon: Icon(
-                        Icons.text_fields_outlined,
+                  final textButton = OutlinedButton.icon(
+                    onPressed: _isGeneratingImage ? null : _shareAsText,
+                    icon: Icon(
+                      Icons.text_fields_outlined,
+                      color: isDark ? AppTheme.brightGold : AppTheme.forestGreen,
+                    ),
+                    label: Text(
+                      'مشاركة كنص',
+                      style: TextStyle(
                         color: isDark ? AppTheme.brightGold : AppTheme.forestGreen,
-                      ),
-                      label: Text(
-                        'مشاركة كنص',
-                        style: TextStyle(
-                          color: isDark ? AppTheme.brightGold : AppTheme.forestGreen,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 13,
-                        ),
-                      ),
-                      style: OutlinedButton.styleFrom(
-                        side: BorderSide(
-                          color: (isDark ? AppTheme.brightGold : AppTheme.deepGold).withOpacity(0.8),
-                        ),
-                        padding: const EdgeInsets.symmetric(vertical: 13),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
+                        fontWeight: FontWeight.bold,
+                        fontSize: 13,
                       ),
                     ),
-                  ),
-                ],
+                    style: OutlinedButton.styleFrom(
+                      side: BorderSide(
+                        color: (isDark ? AppTheme.brightGold : AppTheme.deepGold)
+                            .withValues(alpha: 0.8),
+                      ),
+                      padding: const EdgeInsets.symmetric(vertical: 13),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                    ),
+                  );
+
+                  if (constraints.maxWidth < 380) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        imageButton,
+                        const SizedBox(height: 10),
+                        textButton,
+                      ],
+                    );
+                  }
+                  return Row(
+                    children: [
+                      Expanded(flex: 3, child: imageButton),
+                      const SizedBox(width: 10),
+                      Expanded(flex: 2, child: textButton),
+                    ],
+                  );
+                },
               ),
 
               const SizedBox(height: 16),

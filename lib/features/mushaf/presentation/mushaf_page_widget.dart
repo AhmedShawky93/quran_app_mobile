@@ -397,7 +397,7 @@ class _SurahBand extends StatelessWidget {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Text('❁', style: TextStyle(fontSize: height * 0.3, color: gold.withValues(alpha: 0.85))),
+              _Diamond(size: height * 0.22, color: gold.withValues(alpha: 0.85)),
               const SizedBox(width: 10),
               Text(
                 'سُورَةُ $name',
@@ -410,10 +410,32 @@ class _SurahBand extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 10),
-              Text('❁', style: TextStyle(fontSize: height * 0.3, color: gold.withValues(alpha: 0.85))),
+              _Diamond(size: height * 0.22, color: gold.withValues(alpha: 0.85)),
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// A small gold diamond used as the band ornament. It is drawn rather than
+/// typed: the ornamental glyphs are missing from the bundled faces and show up
+/// as empty boxes.
+class _Diamond extends StatelessWidget {
+  final double size;
+  final Color color;
+
+  const _Diamond({required this.size, required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    return Transform.rotate(
+      angle: 0.7853981634,
+      child: Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(1)),
       ),
     );
   }
