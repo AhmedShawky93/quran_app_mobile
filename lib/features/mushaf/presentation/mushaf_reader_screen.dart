@@ -20,6 +20,7 @@ import '../../quran/presentation/widgets/similar_verses_sheet.dart';
 import '../../quran/presentation/widgets/word_by_word_sheet.dart';
 import '../../quran/presentation/widgets/tafsir_display_widget.dart';
 import '../data/mushaf_bookmarks_store.dart';
+import '../../halaqa/presentation/halaqa_screen.dart';
 import '../../kids/presentation/kids_reader_screen.dart';
 import '../data/mushaf_repository.dart';
 import '../domain/mushaf_models.dart';
@@ -851,6 +852,21 @@ class _MushafReaderScreenState extends State<MushafReaderScreen> {
               icon: const Icon(Icons.collections_bookmark_outlined),
               tooltip: 'الصفحات المحفوظة',
               onPressed: index == null ? null : _openBookmarksSheet,
+            ),
+            IconButton(
+              icon: const Icon(Icons.groups_rounded),
+              tooltip: 'حلقة',
+              onPressed: () {
+                final surah = index?.surahAtPage(_page);
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => HalaqaScreen(
+                      initialSurahId: surah?.id ?? 1,
+                      initialSurahName: surah?.name ?? 'الفاتحة',
+                    ),
+                  ),
+                );
+              },
             ),
             IconButton(
               icon: const Icon(Icons.child_care_rounded),
