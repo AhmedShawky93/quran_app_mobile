@@ -20,6 +20,7 @@ import '../../quran/presentation/widgets/similar_verses_sheet.dart';
 import '../../quran/presentation/widgets/word_by_word_sheet.dart';
 import '../../quran/presentation/widgets/tafsir_display_widget.dart';
 import '../data/mushaf_bookmarks_store.dart';
+import '../../kids/presentation/kids_reader_screen.dart';
 import '../data/mushaf_repository.dart';
 import '../domain/mushaf_models.dart';
 import 'mushaf_page_widget.dart';
@@ -850,6 +851,13 @@ class _MushafReaderScreenState extends State<MushafReaderScreen> {
               icon: const Icon(Icons.collections_bookmark_outlined),
               tooltip: 'الصفحات المحفوظة',
               onPressed: index == null ? null : _openBookmarksSheet,
+            ),
+            IconButton(
+              icon: const Icon(Icons.child_care_rounded),
+              tooltip: 'وضع الأطفال',
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const KidsReaderScreen()),
+              ),
             ),
             IconButton(
               icon: const Icon(Icons.search_rounded),
