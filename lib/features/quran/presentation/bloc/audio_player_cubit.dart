@@ -4,6 +4,7 @@ import 'package:just_audio/just_audio.dart';
 import '../../../../core/network/audio_player_service.dart';
 import '../../data/datasources/quran_local_data_source.dart';
 import '../../data/models/reciter_model.dart';
+import '../../domain/entities/recitation_range.dart';
 import 'audio_player_state.dart';
 
 class AudioPlayerCubit extends Cubit<AudioPlayerState> {
@@ -13,6 +14,10 @@ class AudioPlayerCubit extends Cubit<AudioPlayerState> {
   StreamSubscription? _positionSubscription;
   StreamSubscription? _durationSubscription;
   bool _isTransitioning = false;
+  RecitationRange? _range;
+
+  /// The stretch being recited with repeats, if one is running.
+  RecitationRange? get activeRange => _range;
 
   static const List<int> surahVerseOffsets = [
     0, 0, 7, 293, 493, 669, 789, 954, 1160, 1235, 1364, 1473, 1596, 1707, 1750, 1802,
@@ -50,7 +55,7 @@ class AudioPlayerCubit extends Cubit<AudioPlayerState> {
       emit(state.copyWith(isPlaying: isPlaying));
 
       if (playerState.processingState == ProcessingState.completed && !state.isRepeating) {
-        playNextVerse();
+        _advance();
       }
     });
 
@@ -65,6 +70,55 @@ class AudioPlayerCubit extends Cubit<AudioPlayerState> {
     });
   }
 
+  /// Starts a stretch of verses with the repeats it was given.
+  Future<void> startRange(RecitationRange range, {ReciterModel? reciter}) async {
+    _range = range;
+    await _playVerseInRange(range.surahId, range.currentVerse, reciter: reciter);
+  }
+
+  /// Called when a verse finishes: the range decides what comes next, and a
+  /// finished range stops instead of running on through the surah.
+  Future<void> _advance() async {
+    final range = _range;
+    if (range == null) {
+      await playNextVerse();
+      return;
+    }
+    final nextVerse = range.next();
+    if (nextVerse == null) {
+      _range = null;
+      emit(state.copyWith(isPlaying: false));
+      return;
+    }
+    await _playVerseInRange(range.surahId, nextVerse);
+  }
+
+  Future<void> _playVerseInRange(int surahId, int verseNumber, {ReciterModel? reciter}) async {
+    var surahName = state.surahName;
+    var verseText = 'الآية $verseNumber';
+    if (_localDataSource != null) {
+      try {
+        final surahs = await _localDataSource.getSurahs();
+        final surah = surahs.firstWhere((s) => s.id == surahId, orElse: () => surahs.first);
+        surahName = 'سورة ${surah.nameAr}';
+        final verses = await _localDataSource.getSurahVerses(surahId);
+        final verse = verses.firstWhere(
+          (v) => v.verseNumber == verseNumber,
+          orElse: () => verses.first,
+        );
+        verseText = verse.textUthmani;
+      } catch (_) {}
+    }
+    await playVerse(
+      surahId: surahId,
+      verseNumber: verseNumber,
+      surahName: surahName,
+      verseText: verseText,
+      reciter: reciter,
+      keepRange: true,
+    );
+  }
+
   Future<void> playVerse({
     required int surahId,
     required int verseNumber,
@@ -72,7 +126,9 @@ class AudioPlayerCubit extends Cubit<AudioPlayerState> {
     String? surahName,
     String? verseText,
     ReciterModel? reciter,
+    bool keepRange = false,
   }) async {
+    if (!keepRange) _range = null;
     final activeReciter = reciter ?? state.currentReciter;
     final globalId = getGlobalVerseId(surahId, verseNumber);
     final url = activeReciter.getAudioUrl(globalId);

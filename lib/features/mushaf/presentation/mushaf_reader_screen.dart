@@ -6,6 +6,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../quran/data/datasources/wird_plan.dart';
 import '../../quran/domain/entities/surah.dart';
 import '../../quran/domain/entities/verse.dart';
+import '../../quran/domain/entities/recitation_range.dart';
 import '../../quran/domain/repositories/quran_repository.dart';
 import '../../quran/presentation/bloc/audio_player_cubit.dart';
 import '../../quran/presentation/bloc/bookmark_cubit.dart';
@@ -335,8 +336,10 @@ class _MushafReaderScreenState extends State<MushafReaderScreen> {
                     ),
                   ),
                 ),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 2,
+                  runSpacing: 2,
                   children: [
                     _sheetAction(
                       icon: Icons.headphones_rounded,
@@ -388,6 +391,14 @@ class _MushafReaderScreenState extends State<MushafReaderScreen> {
                       },
                     ),
                     _sheetAction(
+                      icon: Icons.repeat_rounded,
+                      label: 'تكرار',
+                      onTap: () {
+                        Navigator.pop(sheetContext);
+                        _openRepeatDialog(verse!, surah);
+                      },
+                    ),
+                    _sheetAction(
                       icon: Icons.share_rounded,
                       label: 'مشاركة',
                       onTap: () {
@@ -404,6 +415,134 @@ class _MushafReaderScreenState extends State<MushafReaderScreen> {
         );
       },
     );
+  }
+
+  /// Last verse of [surahId] that appears on the page on screen, which is the
+  /// natural end for a stretch started from this page.
+  Future<int> _pageEndVerse(int surahId, int fromVerse) async {
+    try {
+      final page = await _repo.page(_page);
+      var last = fromVerse;
+      for (final row in page.rows) {
+        if (row.type != MushafRowType.text) continue;
+        for (final token in row.tokens) {
+          final parts = token.verseKey.split(':');
+          if (parts.length != 2) continue;
+          if (int.tryParse(parts[0]) != surahId) continue;
+          final number = int.tryParse(parts[1]);
+          if (number != null && number > last) last = number;
+        }
+      }
+      return last;
+    } catch (_) {
+      return fromVerse;
+    }
+  }
+
+  Future<void> _openRepeatDialog(Verse verse, Surah surah) async {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final endVerse = await _pageEndVerse(surah.id, verse.verseNumber);
+    final toController = TextEditingController(text: '$endVerse');
+    var repeatEach = 3;
+    var repeatRange = 1;
+
+    if (!mounted) return;
+    final started = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return Directionality(
+          textDirection: TextDirection.rtl,
+          child: StatefulBuilder(
+            builder: (context, setDialogState) {
+              return AlertDialog(
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                title: Text(
+                  'تكرار التلاوة من الآية ${toArabicDigits(verse.verseNumber)}',
+                  style: const TextStyle(fontFamily: 'Amiri', fontWeight: FontWeight.bold, fontSize: 17),
+                ),
+                content: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const Text('إلى الآية', style: TextStyle(fontSize: 13)),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: TextField(
+                            controller: toController,
+                            keyboardType: TextInputType.number,
+                            decoration: const InputDecoration(
+                              isDense: true,
+                              border: OutlineInputBorder(),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    const Text('تكرار كل آية', style: TextStyle(fontSize: 13)),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 6,
+                      children: [
+                        for (final times in [1, 2, 3, 5])
+                          ChoiceChip(
+                            label: Text(toArabicDigits(times)),
+                            selected: repeatEach == times,
+                            onSelected: (_) => setDialogState(() => repeatEach = times),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    const Text('تكرار المقطع كاملًا', style: TextStyle(fontSize: 13)),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 6,
+                      children: [
+                        for (final times in [1, 2, 3])
+                          ChoiceChip(
+                            label: Text(toArabicDigits(times)),
+                            selected: repeatRange == times,
+                            onSelected: (_) => setDialogState(() => repeatRange = times),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(dialogContext, false),
+                    child: const Text('إلغاء'),
+                  ),
+                  FilledButton.icon(
+                    onPressed: () => Navigator.pop(dialogContext, true),
+                    icon: const Icon(Icons.play_arrow_rounded, size: 18),
+                    label: const Text('ابدأ'),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: isDark ? AppTheme.brightGold : AppTheme.forestGreen,
+                      foregroundColor: isDark ? AppTheme.forestGreen : Colors.white,
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        );
+      },
+    );
+
+    if (started != true || !mounted) return;
+    final to = int.tryParse(toController.text.trim()) ?? verse.verseNumber;
+    await context.read<AudioPlayerCubit>().startRange(
+          RecitationRange(
+            surahId: surah.id,
+            fromVerse: verse.verseNumber,
+            toVerse: to,
+            repeatEach: repeatEach,
+            repeatRange: repeatRange,
+          ),
+        );
   }
 
   Widget _sheetAction({
