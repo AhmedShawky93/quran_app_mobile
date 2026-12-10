@@ -14,9 +14,11 @@ import '../../quran/presentation/bloc/surah_state.dart';
 import '../../quran/presentation/bloc/tafsir_cubit.dart';
 import '../../quran/presentation/widgets/ayah_share_launcher.dart';
 import '../../quran/presentation/widgets/tafsir_display_widget.dart';
+import '../data/mushaf_bookmarks_store.dart';
 import '../data/mushaf_repository.dart';
 import '../domain/mushaf_models.dart';
 import 'mushaf_page_widget.dart';
+import 'mushaf_zoom.dart';
 
 /// The 604-page mushaf reader. Swipe (or use the arrows) to turn pages; tap any
 /// word to reach tafsir, recitation, bookmark, reading mark and share.
@@ -42,20 +44,30 @@ class _MushafReaderScreenState extends State<MushafReaderScreen> {
   final MushafRepository _repo = MushafRepository.instance;
   final Map<int, Future<MushafPage>> _pageFutures = {};
 
+  final MushafBookmarksStore _bookmarks = MushafBookmarksStore.instance;
+  final MushafZoomController _zoom = MushafZoomController();
+
   MushafIndex? _index;
   PageController? _controller;
   int _page = 1;
   String? _highlightVerseKey;
+  bool _pageTurnLocked = false;
 
   @override
   void initState() {
     super.initState();
+    _bookmarks.addListener(_onBookmarksChanged);
     _bootstrap();
   }
 
+  void _onBookmarksChanged() {
+    if (mounted) setState(() {});
+  }
+
   Future<void> _bootstrap() async {
+    await _bookmarks.ensureLoaded();
     final index = await _repo.index();
-    var start = widget.initialPage ?? 1;
+    var start = widget.initialPage ?? _bookmarks.lastPage ?? 1;
     if (widget.initialSurahId != null) {
       start = index.surahById(widget.initialSurahId!).startPage;
     }
@@ -70,6 +82,8 @@ class _MushafReaderScreenState extends State<MushafReaderScreen> {
 
   @override
   void dispose() {
+    _bookmarks.removeListener(_onBookmarksChanged);
+    _zoom.dispose();
     _controller?.dispose();
     super.dispose();
   }
@@ -82,12 +96,161 @@ class _MushafReaderScreenState extends State<MushafReaderScreen> {
     final index = _index;
     if (index == null) return;
     final target = page.clamp(1, index.pages);
+    _zoom.reset();
     _controller?.animateToPage(
       target - 1,
       duration: const Duration(milliseconds: 320),
       curve: Curves.easeOutCubic,
     );
     setState(() => _page = target);
+    _bookmarks.saveLastPage(target);
+  }
+
+  void _onPageChanged(int page) {
+    _zoom.reset();
+    setState(() {
+      _page = page;
+      _highlightVerseKey = null;
+    });
+    _bookmarks.saveLastPage(page);
+  }
+
+  Future<void> _togglePageBookmark() async {
+    final page = _page;
+    final saved = await _bookmarks.togglePage(page);
+    if (!mounted) return;
+    final label = toArabicDigits(page);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        duration: const Duration(seconds: 2),
+        content: Text(
+          saved
+              ? (_bookmarks.persisted
+                  ? 'تم حفظ الصفحة $label في العلامات'
+                  : 'تم حفظ الصفحة $label لهذه الجلسة فقط')
+              : 'تمت إزالة علامة الصفحة $label',
+        ),
+      ),
+    );
+  }
+
+  void _openBookmarksSheet() {
+    final index = _index;
+    if (index == null) return;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) {
+        return Directionality(
+          textDirection: TextDirection.rtl,
+          child: Container(
+            margin: const EdgeInsets.all(10),
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+            decoration: BoxDecoration(
+              color: isDark ? AppTheme.darkSurface : AppTheme.lightSurface,
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(
+                color: (isDark ? AppTheme.brightGold : AppTheme.deepGold).withValues(alpha: 0.5),
+              ),
+            ),
+            child: AnimatedBuilder(
+              animation: _bookmarks,
+              builder: (context, _) {
+                final pages = _bookmarks.pages;
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: Text(
+                        'الصفحات المحفوظة',
+                        style: TextStyle(
+                          fontFamily: 'Amiri',
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
+                          color: isDark ? AppTheme.brightGold : AppTheme.forestGreen,
+                        ),
+                      ),
+                    ),
+                    if (pages.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 8),
+                        child: Text(
+                          'لا توجد صفحات محفوظة بعد. اضغط أيقونة العلامة لحفظ الصفحة التي تقرأها.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: isDark ? AppTheme.darkTextSecondary : AppTheme.lightTextSecondary,
+                          ),
+                        ),
+                      )
+                    else
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxHeight: 380),
+                        // The sheet paints its own background; ListTile needs a
+                        // transparent Material of its own for its ink.
+                        child: Material(
+                          type: MaterialType.transparency,
+                          child: ListView.separated(
+                          shrinkWrap: true,
+                          itemCount: pages.length,
+                          separatorBuilder: (_, __) => Divider(
+                            height: 1,
+                            color: (isDark ? AppTheme.brightGold : AppTheme.deepGold)
+                                .withValues(alpha: 0.18),
+                          ),
+                          itemBuilder: (context, i) {
+                            final page = pages[i];
+                            final surah = index.surahAtPage(page);
+                            final saved = _bookmarks.savedAt(page);
+                            return ListTile(
+                              dense: true,
+                              leading: Icon(
+                                Icons.bookmark_rounded,
+                                size: 20,
+                                color: isDark ? AppTheme.brightGold : AppTheme.deepGold,
+                              ),
+                              title: Text(
+                                'صفحة ${toArabicDigits(page)} · سورة ${surah.name}',
+                                style: const TextStyle(fontFamily: 'Amiri', fontSize: 14),
+                              ),
+                              subtitle: saved == null
+                                  ? null
+                                  : Text(
+                                      '${toArabicDigits(saved.year)}/${toArabicDigits(saved.month)}/${toArabicDigits(saved.day)}',
+                                      style: const TextStyle(fontSize: 11),
+                                    ),
+                              trailing: IconButton(
+                                icon: const Icon(Icons.delete_outline_rounded, size: 20),
+                                tooltip: 'إزالة',
+                                onPressed: () => _bookmarks.removePage(page),
+                              ),
+                              onTap: () {
+                                Navigator.pop(sheetContext);
+                                _goToPage(page);
+                              },
+                            );
+                          },
+                          ),
+                        ),
+                      ),
+                    if (!_bookmarks.persisted)
+                      const Padding(
+                        padding: EdgeInsets.only(top: 6),
+                        child: Text(
+                          'الحفظ غير متاح في هذا العرض التجريبي',
+                          style: TextStyle(fontSize: 11),
+                        ),
+                      ),
+                  ],
+                );
+              },
+            ),
+          ),
+        );
+      },
+    );
   }
 
   Surah _surahFor(int surahId) {
@@ -373,6 +536,30 @@ class _MushafReaderScreenState extends State<MushafReaderScreen> {
             style: const TextStyle(fontFamily: 'Amiri', fontWeight: FontWeight.bold),
           ),
           actions: [
+            AnimatedBuilder(
+              animation: _zoom,
+              builder: (context, _) => IconButton(
+                icon: Icon(_zoom.zoomed ? Icons.zoom_out_map_rounded : Icons.zoom_in_rounded),
+                tooltip: _zoom.zoomed ? 'إرجاع الحجم الطبيعي' : 'تكبير الصفحة',
+                onPressed: index == null
+                    ? null
+                    : () => _zoom.zoomed ? _zoom.reset() : _zoom.zoomIn(),
+              ),
+            ),
+            IconButton(
+              icon: Icon(
+                _bookmarks.isBookmarked(_page)
+                    ? Icons.bookmark_rounded
+                    : Icons.bookmark_border_rounded,
+              ),
+              tooltip: _bookmarks.isBookmarked(_page) ? 'إزالة علامة الصفحة' : 'حفظ هذه الصفحة',
+              onPressed: index == null ? null : _togglePageBookmark,
+            ),
+            IconButton(
+              icon: const Icon(Icons.collections_bookmark_outlined),
+              tooltip: 'الصفحات المحفوظة',
+              onPressed: index == null ? null : _openBookmarksSheet,
+            ),
             IconButton(
               icon: const Icon(Icons.search_rounded),
               tooltip: 'الانتقال لصفحة أو سورة',
@@ -391,11 +578,11 @@ class _MushafReaderScreenState extends State<MushafReaderScreen> {
             : PageView.builder(
                 controller: _controller,
                 reverse: true,
+                physics: _pageTurnLocked
+                    ? const NeverScrollableScrollPhysics()
+                    : const PageScrollPhysics(),
                 itemCount: index.pages,
-                onPageChanged: (i) => setState(() {
-                  _page = i + 1;
-                  _highlightVerseKey = null;
-                }),
+                onPageChanged: (i) => _onPageChanged(i + 1),
                 itemBuilder: (context, i) {
                   final number = i + 1;
                   return FutureBuilder<MushafPage>(
@@ -405,12 +592,20 @@ class _MushafReaderScreenState extends State<MushafReaderScreen> {
                       if (page == null) {
                         return const Center(child: CircularProgressIndicator());
                       }
-                      return MushafPageWidget(
-                        page: page,
-                        index: index,
-                        highlightVerseKey: _highlightVerseKey,
-                        dark: isDark,
-                        onVerseTap: _onVerseTap,
+                      return MushafZoom(
+                        controller: _zoom,
+                        onZoomChanged: (locked) {
+                          if (locked != _pageTurnLocked) {
+                            setState(() => _pageTurnLocked = locked);
+                          }
+                        },
+                        child: MushafPageWidget(
+                          page: page,
+                          index: index,
+                          highlightVerseKey: _highlightVerseKey,
+                          dark: isDark,
+                          onVerseTap: _onVerseTap,
+                        ),
                       );
                     },
                   );
@@ -439,13 +634,18 @@ class _MushafReaderScreenState extends State<MushafReaderScreen> {
                         tooltip: 'الصفحة السابقة',
                         onPressed: _page > 1 ? () => _goToPage(_page - 1) : null,
                       ),
-                      Text(
-                        'صفحة ${toArabicDigits(_page)} من ${toArabicDigits(index.pages)}',
-                        style: TextStyle(
-                          fontFamily: 'Amiri',
-                          fontSize: 14,
-                          fontWeight: FontWeight.bold,
-                          color: isDark ? AppTheme.brightGold : AppTheme.forestGreen,
+                      AnimatedBuilder(
+                        animation: _zoom,
+                        builder: (context, _) => Text(
+                          _zoom.zoomed
+                              ? 'صفحة ${toArabicDigits(_page)} من ${toArabicDigits(index.pages)} · ${toArabicDigits(_zoom.scale.toStringAsFixed(1))}×'
+                              : 'صفحة ${toArabicDigits(_page)} من ${toArabicDigits(index.pages)}',
+                          style: TextStyle(
+                            fontFamily: 'Amiri',
+                            fontSize: 14,
+                            fontWeight: FontWeight.bold,
+                            color: isDark ? AppTheme.brightGold : AppTheme.forestGreen,
+                          ),
                         ),
                       ),
                       IconButton(
