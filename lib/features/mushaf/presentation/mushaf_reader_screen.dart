@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/di/service_locator.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../quran/data/datasources/tadabbur_notes_store.dart';
 import '../../quran/data/datasources/wird_plan.dart';
 import '../../quran/domain/entities/surah.dart';
 import '../../quran/domain/entities/verse.dart';
@@ -391,6 +392,14 @@ class _MushafReaderScreenState extends State<MushafReaderScreen> {
                       },
                     ),
                     _sheetAction(
+                      icon: Icons.edit_note_rounded,
+                      label: 'تدبر',
+                      onTap: () {
+                        Navigator.pop(sheetContext);
+                        _openTadabburDialog(verse!, surah);
+                      },
+                    ),
+                    _sheetAction(
                       icon: Icons.repeat_rounded,
                       label: 'تكرار',
                       onTap: () {
@@ -415,6 +424,97 @@ class _MushafReaderScreenState extends State<MushafReaderScreen> {
         );
       },
     );
+  }
+
+  Future<void> _openTadabburDialog(Verse verse, Surah surah) async {
+    final store = TadabburNotesStore.instance;
+    await store.ensureLoaded();
+    if (!mounted) return;
+
+    final existing = store.noteFor(surah.id, verse.verseNumber);
+    final controller = TextEditingController(text: existing?.text ?? '');
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    final action = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) {
+        return Directionality(
+          textDirection: TextDirection.rtl,
+          child: AlertDialog(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+            title: Text(
+              'تدبر الآية ${toArabicDigits(verse.verseNumber)} من سورة ${surah.nameAr}',
+              style: const TextStyle(fontFamily: 'Amiri', fontWeight: FontWeight.bold, fontSize: 16),
+            ),
+            content: SizedBox(
+              width: 340,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    verse.textUthmani,
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                    textDirection: TextDirection.rtl,
+                    style: TextStyle(
+                      fontFamily: 'Amiri Quran',
+                      fontSize: 15,
+                      height: 1.9,
+                      color: isDark ? AppTheme.darkTextSecondary : AppTheme.lightTextSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: controller,
+                    maxLines: 5,
+                    minLines: 3,
+                    textDirection: TextDirection.rtl,
+                    decoration: const InputDecoration(
+                      hintText: 'اكتب ما استوقفك في هذه الآية',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              if (existing != null)
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext, 'delete'),
+                  child: const Text('حذف'),
+                ),
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('إلغاء'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, 'save'),
+                style: FilledButton.styleFrom(
+                  backgroundColor: isDark ? AppTheme.brightGold : AppTheme.forestGreen,
+                  foregroundColor: isDark ? AppTheme.forestGreen : Colors.white,
+                ),
+                child: const Text('حفظ'),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+
+    if (action == 'save') {
+      await store.save(surah.id, verse.verseNumber, controller.text);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(duration: Duration(seconds: 2), content: Text('تم حفظ التدبر')),
+      );
+    } else if (action == 'delete') {
+      await store.remove(surah.id, verse.verseNumber);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(duration: Duration(seconds: 2), content: Text('تم حذف التدبر')),
+      );
+    }
   }
 
   /// Last verse of [surahId] that appears on the page on screen, which is the
