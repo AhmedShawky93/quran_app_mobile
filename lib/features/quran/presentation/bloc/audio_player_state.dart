@@ -14,6 +14,9 @@ class AudioPlayerState extends Equatable {
   final bool isRepeating;
   final bool isMiniPlayerVisible;
 
+  /// Minutes left on the sleep timer, or 0 when it is off.
+  final int sleepMinutesLeft;
+
   const AudioPlayerState({
     this.isPlaying = false,
     this.position = Duration.zero,
@@ -26,6 +29,7 @@ class AudioPlayerState extends Equatable {
     this.speed = 1.0,
     this.isRepeating = false,
     this.isMiniPlayerVisible = false,
+    this.sleepMinutesLeft = 0,
   });
 
   AudioPlayerState copyWith({
@@ -40,6 +44,7 @@ class AudioPlayerState extends Equatable {
     double? speed,
     bool? isRepeating,
     bool? isMiniPlayerVisible,
+    int? sleepMinutesLeft,
   }) {
     return AudioPlayerState(
       isPlaying: isPlaying ?? this.isPlaying,
@@ -53,6 +58,7 @@ class AudioPlayerState extends Equatable {
       speed: speed ?? this.speed,
       isRepeating: isRepeating ?? this.isRepeating,
       isMiniPlayerVisible: isMiniPlayerVisible ?? this.isMiniPlayerVisible,
+      sleepMinutesLeft: sleepMinutesLeft ?? this.sleepMinutesLeft,
     );
   }
 

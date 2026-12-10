@@ -253,7 +253,23 @@ class _FullAudioPlayerScreenState extends State<FullAudioPlayerScreen> with Sing
                             context.read<AudioPlayerCubit>().toggleRepeat();
                           },
                         ),
-                        const SizedBox(width: 14),
+                        const SizedBox(width: 10),
+
+                        // Sleep timer
+                        IconButton(
+                          icon: Icon(
+                            state.sleepMinutesLeft > 0 ? Icons.bedtime : Icons.bedtime_outlined,
+                            color: state.sleepMinutesLeft > 0
+                                ? AppTheme.brightGold
+                                : (isDark ? Colors.white60 : Colors.black45),
+                            size: 24,
+                          ),
+                          tooltip: state.sleepMinutesLeft > 0
+                              ? 'مؤقت النوم: باقٍ ${state.sleepMinutesLeft} دقيقة'
+                              : 'مؤقت النوم',
+                          onPressed: () => _openSleepTimerSheet(context, state.sleepMinutesLeft),
+                        ),
+                        const SizedBox(width: 10),
 
                         // Previous Verse
                         IconButton(
@@ -398,6 +414,79 @@ class _FullAudioPlayerScreenState extends State<FullAudioPlayerScreen> with Sing
                   }),
                 ],
               ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _openSleepTimerSheet(BuildContext context, int minutesLeft) async {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final accent = isDark ? AppTheme.brightGold : AppTheme.forestGreen;
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: isDark ? AppTheme.darkSurface : AppTheme.lightSurface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (sheetContext) {
+        return Directionality(
+          textDirection: TextDirection.rtl,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(18, 16, 18, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'مؤقت النوم',
+                  style: TextStyle(
+                    fontFamily: 'Amiri',
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: accent,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  minutesLeft > 0
+                      ? 'يتوقف التشغيل بعد $minutesLeft دقيقة.'
+                      : 'يتوقف التشغيل وحده بعد الوقت الذي تختاره.',
+                  style: TextStyle(
+                    fontFamily: 'Amiri',
+                    fontSize: 14,
+                    color: isDark ? AppTheme.darkTextSecondary : AppTheme.lightTextSecondary,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final minutes in [15, 30, 45, 60])
+                      ActionChip(
+                        label: Text(
+                          '$minutes دقيقة',
+                          style: const TextStyle(fontFamily: 'Amiri'),
+                        ),
+                        onPressed: () {
+                          context.read<AudioPlayerCubit>().startSleepTimer(Duration(minutes: minutes));
+                          Navigator.pop(sheetContext);
+                        },
+                      ),
+                    if (minutesLeft > 0)
+                      ActionChip(
+                        avatar: const Icon(Icons.close_rounded, size: 16),
+                        label: const Text('إلغاء المؤقت', style: TextStyle(fontFamily: 'Amiri')),
+                        onPressed: () {
+                          context.read<AudioPlayerCubit>().cancelSleepTimer();
+                          Navigator.pop(sheetContext);
+                        },
+                      ),
+                  ],
+                ),
+              ],
             ),
           ),
         );

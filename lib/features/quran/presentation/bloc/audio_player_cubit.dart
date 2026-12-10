@@ -3,9 +3,11 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:just_audio/just_audio.dart';
 import '../../../../core/network/audio_player_service.dart';
 import '../../data/datasources/favourite_reciter_store.dart';
+import '../../data/datasources/playback_preferences_store.dart';
 import '../../data/datasources/quran_local_data_source.dart';
 import '../../data/models/reciter_model.dart';
 import '../../domain/entities/recitation_range.dart';
+import '../../domain/entities/sleep_timer.dart';
 import 'audio_player_state.dart';
 
 class AudioPlayerCubit extends Cubit<AudioPlayerState> {
@@ -34,6 +36,48 @@ class AudioPlayerCubit extends Cubit<AudioPlayerState> {
   AudioPlayerCubit(this._audioService, [this._localDataSource]) : super(const AudioPlayerState()) {
     _initStreams();
     _restoreFavouriteReciter();
+    _restorePlaybackPreferences();
+  }
+
+  final SleepTimer _sleepTimer = SleepTimer();
+  Timer? _sleepTicker;
+
+  SleepTimer get sleepTimer => _sleepTimer;
+
+  /// The speed and repeat choice of the last session.
+  Future<void> _restorePlaybackPreferences() async {
+    final store = PlaybackPreferencesStore.instance;
+    await store.ensureLoaded();
+    if (isClosed) return;
+    emit(state.copyWith(speed: store.speed, isRepeating: store.repeat));
+    await _audioService.setSpeed(store.speed);
+    await _audioService.setLoop(store.repeat);
+  }
+
+  /// Starts the sleep timer; the recitation pauses when it runs out.
+  void startSleepTimer(Duration duration) {
+    _sleepTimer.start(duration);
+    _sleepTicker?.cancel();
+    _sleepTicker = Timer.periodic(const Duration(seconds: 1), (timer) {
+      final expired = _sleepTimer.tick();
+      if (isClosed) {
+        timer.cancel();
+        return;
+      }
+      emit(state.copyWith(sleepMinutesLeft: _sleepTimer.minutesLeft));
+      if (expired) {
+        timer.cancel();
+        _audioService.pause();
+        emit(state.copyWith(isPlaying: false, sleepMinutesLeft: 0));
+      }
+    });
+    emit(state.copyWith(sleepMinutesLeft: _sleepTimer.minutesLeft));
+  }
+
+  void cancelSleepTimer() {
+    _sleepTicker?.cancel();
+    _sleepTimer.cancel();
+    emit(state.copyWith(sleepMinutesLeft: 0));
   }
 
   /// The reader's chosen reciter, kept for every new session.
@@ -273,11 +317,13 @@ class AudioPlayerCubit extends Cubit<AudioPlayerState> {
   Future<void> changeSpeed(double speed) async {
     emit(state.copyWith(speed: speed));
     await _audioService.setSpeed(speed);
+    PlaybackPreferencesStore.instance.setSpeed(speed);
   }
 
   Future<void> toggleRepeat() async {
     final newRepeat = !state.isRepeating;
     emit(state.copyWith(isRepeating: newRepeat));
+    PlaybackPreferencesStore.instance.setRepeat(newRepeat);
     await _audioService.setLoop(newRepeat);
   }
 
@@ -293,6 +339,7 @@ class AudioPlayerCubit extends Cubit<AudioPlayerState> {
 
   @override
   Future<void> close() {
+    _sleepTicker?.cancel();
     _playerStateSubscription?.cancel();
     _positionSubscription?.cancel();
     _durationSubscription?.cancel();
