@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/di/service_locator.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../quran/data/datasources/wird_plan.dart';
 import '../../quran/domain/entities/surah.dart';
 import '../../quran/domain/entities/verse.dart';
 import '../../quran/domain/repositories/quran_repository.dart';
@@ -104,6 +105,7 @@ class _MushafReaderScreenState extends State<MushafReaderScreen> {
     );
     setState(() => _page = target);
     _bookmarks.saveLastPage(target);
+    WirdPlanStorage.recordPage(target);
   }
 
   void _onPageChanged(int page) {
@@ -113,6 +115,7 @@ class _MushafReaderScreenState extends State<MushafReaderScreen> {
       _highlightVerseKey = null;
     });
     _bookmarks.saveLastPage(page);
+    WirdPlanStorage.recordPage(page);
   }
 
   Future<void> _togglePageBookmark() async {

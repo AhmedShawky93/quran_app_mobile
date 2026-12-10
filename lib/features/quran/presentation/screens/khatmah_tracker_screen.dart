@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../data/datasources/khatmah_storage.dart';
+import '../widgets/wird_plan_card.dart';
 
 class KhatmahTrackerScreen extends StatefulWidget {
   const KhatmahTrackerScreen({super.key});
@@ -167,6 +168,7 @@ class _KhatmahTrackerScreenState extends State<KhatmahTrackerScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
           child: Column(
             children: [
+              const WirdPlanCard(),
               // Circular Progress Ring (Current Khatmah)
               Center(
                 child: SizedBox(
