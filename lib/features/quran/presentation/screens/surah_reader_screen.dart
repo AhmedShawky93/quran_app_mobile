@@ -20,6 +20,7 @@ import '../../../mushaf/presentation/mushaf_reader_screen.dart';
 import '../widgets/tafsir_display_widget.dart';
 import '../widgets/ayah_share_launcher.dart';
 import '../widgets/similar_verses_sheet.dart';
+import '../widgets/word_by_word_sheet.dart';
 
 class SurahReaderScreen extends StatefulWidget {
   final Surah surah;
@@ -600,7 +601,27 @@ class _SurahReaderScreenState extends State<SurahReaderScreen> {
                                                 );
                                               },
                                             ),
-                                            // 5. متشابهات
+                                            // 5. كلمة بكلمة
+                                            _buildFloatingAction(
+                                              icon: Icons.graphic_eq_rounded,
+                                              label: 'كلمة بكلمة',
+                                              isDark: isDark,
+                                              onTap: () async {
+                                                final audioCubit = context.read<AudioPlayerCubit>();
+                                                if (audioCubit.state.isPlaying) {
+                                                  await audioCubit.togglePlayPause();
+                                                }
+                                                if (!context.mounted) return;
+                                                showWordByWord(
+                                                  context,
+                                                  verseText: verse.textUthmani,
+                                                  surahNameAr: widget.surah.nameAr,
+                                                  surahId: widget.surah.id,
+                                                  verseNumber: verse.verseNumber,
+                                                );
+                                              },
+                                            ),
+                                            // 6. متشابهات
                                             _buildFloatingAction(
                                               icon: Icons.compare_arrows_rounded,
                                               label: 'متشابهات',
@@ -623,7 +644,7 @@ class _SurahReaderScreenState extends State<SurahReaderScreen> {
                                                 );
                                               },
                                             ),
-                                            // 6. مشاركة
+                                            // 7. مشاركة
                                             _buildFloatingAction(
                                               icon: Icons.share,
                                               label: 'مشاركة',

@@ -17,6 +17,7 @@ import '../../quran/presentation/bloc/surah_state.dart';
 import '../../quran/presentation/bloc/tafsir_cubit.dart';
 import '../../quran/presentation/widgets/ayah_share_launcher.dart';
 import '../../quran/presentation/widgets/similar_verses_sheet.dart';
+import '../../quran/presentation/widgets/word_by_word_sheet.dart';
 import '../../quran/presentation/widgets/tafsir_display_widget.dart';
 import '../data/mushaf_bookmarks_store.dart';
 import '../data/mushaf_repository.dart';
@@ -401,6 +402,14 @@ class _MushafReaderScreenState extends State<MushafReaderScreen> {
                       },
                     ),
                     _sheetAction(
+                      icon: Icons.graphic_eq_rounded,
+                      label: 'كلمة بكلمة',
+                      onTap: () {
+                        Navigator.pop(sheetContext);
+                        _openWordByWord(verse, surah);
+                      },
+                    ),
+                    _sheetAction(
                       icon: Icons.compare_arrows_rounded,
                       label: 'متشابهات',
                       onTap: () {
@@ -432,6 +441,19 @@ class _MushafReaderScreenState extends State<MushafReaderScreen> {
           ),
         );
       },
+    );
+  }
+
+  Future<void> _openWordByWord(Verse verse, Surah surah) async {
+    final audio = context.read<AudioPlayerCubit>();
+    if (audio.state.isPlaying) await audio.togglePlayPause();
+    if (!mounted) return;
+    await showWordByWord(
+      context,
+      verseText: verse.textUthmani,
+      surahNameAr: surah.nameAr,
+      surahId: surah.id,
+      verseNumber: verse.verseNumber,
     );
   }
 
