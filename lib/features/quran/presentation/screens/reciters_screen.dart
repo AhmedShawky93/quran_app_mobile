@@ -4,6 +4,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../data/models/reciter_model.dart';
 import '../bloc/audio_player_cubit.dart';
 import '../bloc/audio_player_state.dart';
+import '../../data/datasources/favourite_reciter_store.dart';
 import '../widgets/sheikh_avatar.dart';
 import 'full_audio_player_screen.dart';
 
@@ -50,6 +51,7 @@ class RecitersScreen extends StatelessWidget {
             return BlocBuilder<AudioPlayerCubit, AudioPlayerState>(
               builder: (context, state) {
                 final isSelected = state.currentReciter.id == reciter.id;
+                final isFavourite = FavouriteReciterStore.instance.isFavourite(reciter.id);
 
                 return Container(
                   margin: const EdgeInsets.only(bottom: 14),
@@ -103,6 +105,18 @@ class RecitersScreen extends StatelessWidget {
                                   color: isDark ? AppTheme.darkTextSecondary : AppTheme.lightTextSecondary,
                                 ),
                               ),
+                              if (reciter.bio.isNotEmpty) ...[
+                                const SizedBox(height: 6),
+                                Text(
+                                  reciter.bio,
+                                  style: TextStyle(
+                                    fontFamily: 'Amiri',
+                                    fontSize: 13,
+                                    height: 1.5,
+                                    color: isDark ? AppTheme.darkTextSecondary : AppTheme.lightTextSecondary,
+                                  ),
+                                ),
+                              ],
                               const SizedBox(height: 10),
 
                               // "استماع وتحميل" Button
@@ -150,6 +164,44 @@ class RecitersScreen extends StatelessWidget {
                                       Icon(Icons.download, color: AppTheme.brightGold, size: 16),
                                     ],
                                   ),
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              InkWell(
+                                borderRadius: BorderRadius.circular(12),
+                                onTap: () async {
+                                  final store = FavouriteReciterStore.instance;
+                                  if (isFavourite) {
+                                    await store.clear();
+                                  } else {
+                                    await store.setFavourite(reciter.id);
+                                    if (context.mounted) {
+                                      context.read<AudioPlayerCubit>().setReciter(reciter);
+                                    }
+                                  }
+                                },
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      isFavourite ? Icons.star_rounded : Icons.star_border_rounded,
+                                      size: 18,
+                                      color: AppTheme.quranGold,
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      isFavourite ? 'قارئي المفضل' : 'اجعله قارئي المفضل',
+                                      style: TextStyle(
+                                        fontFamily: 'Amiri',
+                                        fontSize: 13,
+                                        color: isFavourite
+                                            ? AppTheme.quranGold
+                                            : (isDark
+                                                ? AppTheme.darkTextSecondary
+                                                : AppTheme.lightTextSecondary),
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
                             ],

@@ -16,6 +16,42 @@ class SheikhAvatar extends StatelessWidget {
     this.borderColor,
   });
 
+  /// A reciter without a photo gets a plain initial instead of a broken image.
+  Widget _picture(Color goldColor) {
+    final placeholder = Container(
+      color: AppTheme.deepEmerald,
+      child: Center(
+        child: reciter.name.isEmpty
+            ? Icon(Icons.person, color: goldColor, size: size * 0.55)
+            : Text(
+                reciter.name.trim().substring(0, 1),
+                style: TextStyle(
+                  fontFamily: 'Amiri',
+                  color: goldColor,
+                  fontWeight: FontWeight.bold,
+                  fontSize: size * 0.42,
+                ),
+              ),
+      ),
+    );
+
+    Widget network() {
+      if (reciter.fallbackUrl.isEmpty) return placeholder;
+      return Image.network(
+        reciter.fallbackUrl,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => placeholder,
+      );
+    }
+
+    if (reciter.assetImage.isEmpty) return network();
+    return Image.asset(
+      reciter.assetImage,
+      fit: BoxFit.cover,
+      errorBuilder: (_, __, ___) => network(),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final goldColor = borderColor ?? AppTheme.quranGold;
@@ -27,20 +63,7 @@ class SheikhAvatar extends StatelessWidget {
         shape: BoxShape.circle,
         border: Border.all(color: goldColor, width: borderWidth),
       ),
-      child: ClipOval(
-        child: Image.asset(
-          reciter.assetImage,
-          fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) => Image.network(
-            reciter.fallbackUrl,
-            fit: BoxFit.cover,
-            errorBuilder: (_, __, ___) => Container(
-              color: AppTheme.deepEmerald,
-              child: Icon(Icons.person, color: goldColor, size: size * 0.55),
-            ),
-          ),
-        ),
-      ),
+      child: ClipOval(child: _picture(goldColor)),
     );
   }
 }

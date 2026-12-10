@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:just_audio/just_audio.dart';
 import '../../../../core/network/audio_player_service.dart';
+import '../../data/datasources/favourite_reciter_store.dart';
 import '../../data/datasources/quran_local_data_source.dart';
 import '../../data/models/reciter_model.dart';
 import '../../domain/entities/recitation_range.dart';
@@ -32,6 +33,16 @@ class AudioPlayerCubit extends Cubit<AudioPlayerState> {
 
   AudioPlayerCubit(this._audioService, [this._localDataSource]) : super(const AudioPlayerState()) {
     _initStreams();
+    _restoreFavouriteReciter();
+  }
+
+  /// The reader's chosen reciter, kept for every new session.
+  Future<void> _restoreFavouriteReciter() async {
+    final store = FavouriteReciterStore.instance;
+    await store.ensureLoaded();
+    final favourite = store.reciter;
+    if (favourite == null || isClosed) return;
+    emit(state.copyWith(currentReciter: favourite));
   }
 
   int getGlobalVerseId(int surahId, int verseNumber) {
@@ -272,6 +283,7 @@ class AudioPlayerCubit extends Cubit<AudioPlayerState> {
 
   void setReciter(ReciterModel reciter) {
     emit(state.copyWith(currentReciter: reciter));
+    FavouriteReciterStore.instance.setFavourite(reciter.id);
   }
 
   void dismissMiniPlayer() {
