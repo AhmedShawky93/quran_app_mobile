@@ -23,6 +23,7 @@ import 'package:quran_app_mobile/features/quran/presentation/bloc/reading_progre
 import 'package:quran_app_mobile/features/quran/presentation/bloc/reading_progress_state.dart';
 import 'package:quran_app_mobile/features/quran/presentation/bloc/surah_cubit.dart';
 import 'package:quran_app_mobile/features/quran/presentation/bloc/verse_cubit.dart';
+import 'package:quran_app_mobile/features/mushaf/presentation/mushaf_reader_screen.dart';
 import 'package:quran_app_mobile/features/quran/presentation/screens/surah_reader_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -222,5 +223,63 @@ void main() {
     expect(saved.lastSurahId, 2);
     expect(saved.lastVerseId, greaterThan(3));
     expect(saved.lastVerseId, lessThanOrEqualTo(40));
+  });
+
+  testWidgets('opening the mushaf from the reader asks for the verse being read', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2220);
+    tester.view.devicePixelRatio = 3.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final repository = _TwoVerseRepository(verseCount: 5);
+    final verseCubit = VerseCubit(GetSurahVersesUseCase(repository));
+    final progressCubit = ReadingProgressCubit(
+      SaveReadingProgressUseCase(repository),
+      GetReadingProgressUseCase(repository),
+    );
+    final surahCubit = SurahCubit(GetSurahsUseCase(repository));
+    final bookmarkCubit = BookmarkCubit(
+      AddBookmarkUseCase(repository),
+      RemoveBookmarkUseCase(repository),
+      GetBookmarksUseCase(repository),
+    );
+    final audioCubit = AudioPlayerCubit(_SilentPlayer());
+    addTearDown(verseCubit.close);
+    addTearDown(progressCubit.close);
+    addTearDown(surahCubit.close);
+    addTearDown(bookmarkCubit.close);
+    addTearDown(audioCubit.close);
+
+    await tester.pumpWidget(
+      MultiBlocProvider(
+        providers: [
+          BlocProvider<VerseCubit>.value(value: verseCubit),
+          BlocProvider<ReadingProgressCubit>.value(value: progressCubit),
+          BlocProvider<SurahCubit>.value(value: surahCubit),
+          BlocProvider<BookmarkCubit>.value(value: bookmarkCubit),
+          BlocProvider<AudioPlayerCubit>.value(value: audioCubit),
+        ],
+        child: const MaterialApp(
+          home: SurahReaderScreen(
+            surah: Surah(id: 2, nameAr: 'البقرة', nameEn: 'Al-Baqarah', revelationType: 'مدنية', totalVerses: 5),
+          ),
+        ),
+      ),
+    );
+    await _settle(tester);
+
+    // Pick the third verse, then ask for the mushaf.
+    final thirdVerse = find.byWidgetPredicate(
+      (w) => w is RichText && w.text.toPlainText().contains('آية رقم 3'),
+    );
+    await tester.tap(thirdVerse);
+    await _settle(tester);
+
+    await tester.tap(find.byIcon(Icons.auto_stories_rounded));
+    await _settle(tester);
+
+    final mushaf = tester.widget<MushafReaderScreen>(find.byType(MushafReaderScreen));
+    expect(mushaf.initialVerseKey, '2:3');
+    expect(mushaf.initialSurahId, 2);
   });
 }

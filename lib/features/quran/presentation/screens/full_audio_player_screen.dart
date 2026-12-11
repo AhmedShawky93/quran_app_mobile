@@ -279,6 +279,22 @@ class _FullAudioPlayerScreenState extends State<FullAudioPlayerScreen> with Sing
                         ),
                         const SizedBox(width: 10),
 
+                        // Repeat this verse a few times
+                        IconButton(
+                          icon: Icon(
+                            state.verseRepeats > 0 ? Icons.replay_circle_filled : Icons.replay,
+                            color: state.verseRepeats > 0
+                                ? AppTheme.brightGold
+                                : (isDark ? Colors.white60 : Colors.black45),
+                            size: 24,
+                          ),
+                          tooltip: state.verseRepeats > 0
+                              ? 'تكرار الآية ${state.verseRepeats} مرات'
+                              : 'تكرار الآية',
+                          onPressed: () => _openVerseRepeatSheet(context, state.verseRepeats),
+                        ),
+                        const SizedBox(width: 10),
+
                         // Stop at the end of this verse
                         IconButton(
                           icon: Icon(
@@ -521,6 +537,76 @@ class _FullAudioPlayerScreenState extends State<FullAudioPlayerScreen> with Sing
                         label: const Text('إلغاء المؤقت', style: TextStyle(fontFamily: 'Amiri')),
                         onPressed: () {
                           context.read<AudioPlayerCubit>().cancelSleepTimer();
+                          Navigator.pop(sheetContext);
+                        },
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _openVerseRepeatSheet(BuildContext context, int repeats) async {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final accent = isDark ? AppTheme.brightGold : AppTheme.forestGreen;
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: isDark ? AppTheme.darkSurface : AppTheme.lightSurface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (sheetContext) {
+        return Directionality(
+          textDirection: TextDirection.rtl,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(18, 16, 18, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'تكرار الآية',
+                  style: TextStyle(
+                    fontFamily: 'Amiri',
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: accent,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  repeats > 0
+                      ? 'الآية الحالية تُكرر $repeats مرات ثم يتوقف التشغيل.'
+                      : 'تُكرر الآية التي تستمع إليها الآن ثم يتوقف التشغيل.',
+                  style: TextStyle(
+                    fontFamily: 'Amiri',
+                    fontSize: 14,
+                    color: isDark ? AppTheme.darkTextSecondary : AppTheme.lightTextSecondary,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final times in [3, 5, 7, 10])
+                      ActionChip(
+                        label: Text('$times مرات', style: const TextStyle(fontFamily: 'Amiri')),
+                        onPressed: () {
+                          context.read<AudioPlayerCubit>().repeatCurrentVerse(times);
+                          Navigator.pop(sheetContext);
+                        },
+                      ),
+                    if (repeats > 0)
+                      ActionChip(
+                        avatar: const Icon(Icons.close_rounded, size: 16),
+                        label: const Text('إيقاف التكرار', style: TextStyle(fontFamily: 'Amiri')),
+                        onPressed: () {
+                          context.read<AudioPlayerCubit>().stopRepeatingVerse();
                           Navigator.pop(sheetContext);
                         },
                       ),

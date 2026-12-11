@@ -160,7 +160,7 @@ class AudioPlayerCubit extends Cubit<AudioPlayerState> {
     final nextVerse = range.next();
     if (nextVerse == null) {
       _range = null;
-      emit(state.copyWith(isPlaying: false));
+      emit(state.copyWith(isPlaying: false, verseRepeats: 0));
       return;
     }
     await _playVerseInRange(range.surahId, nextVerse);
@@ -359,6 +359,25 @@ class AudioPlayerCubit extends Cubit<AudioPlayerState> {
     emit(state.copyWith(speed: speed));
     await _audioService.setSpeed(speed);
     PlaybackPreferencesStore.instance.setSpeed(speed);
+  }
+
+  /// Plays the verse that is playing now [times] times, then stops. This is the
+  /// same queue the ranges use, with a stretch of one verse.
+  Future<void> repeatCurrentVerse(int times) async {
+    final count = times < 1 ? 1 : times;
+    emit(state.copyWith(verseRepeats: count));
+    await startRange(RecitationRange(
+      surahId: state.surahId,
+      fromVerse: state.verseNumber,
+      toVerse: state.verseNumber,
+      repeatEach: count,
+    ));
+  }
+
+  /// Stops the repetition of the current verse.
+  void stopRepeatingVerse() {
+    if (_range != null && _range!.verseCount == 1) _range = null;
+    emit(state.copyWith(verseRepeats: 0));
   }
 
   /// Stops the recitation when the verse that is playing ends, instead of

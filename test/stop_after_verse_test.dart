@@ -99,4 +99,69 @@ void main() {
 
     expect(player.requested.length, greaterThan(1));
   });
+
+  test('repeating a verse plays it the chosen number of times and then stops', () async {
+    final player = _FakePlayer();
+    final cubit = AudioPlayerCubit(player);
+    addTearDown(cubit.close);
+    addTearDown(player.states.close);
+
+    await cubit.playVerse(surahId: 2, verseNumber: 255);
+    await cubit.repeatCurrentVerse(3);
+    expect(cubit.state.verseRepeats, 3);
+    expect(player.requested, hasLength(2));
+
+    // Each finished verse asks for the same one again until the count is done.
+    player.finishVerse();
+    await _letItLand();
+    expect(player.requested, hasLength(3), reason: player.requested.join(' | '));
+    expect(cubit.state.verseNumber, 255);
+
+    player.finishVerse();
+    await _letItLand();
+    expect(player.requested, hasLength(4));
+
+    player.finishVerse();
+    await _letItLand();
+    // Three passes done: nothing new, and the count is spent.
+    expect(player.requested, hasLength(4));
+    expect(cubit.state.isPlaying, isFalse);
+    expect(cubit.state.verseRepeats, 0);
+  });
+
+  test('repeating the same verse does not run on to the next one', () async {
+    final player = _FakePlayer();
+    final cubit = AudioPlayerCubit(player);
+    addTearDown(cubit.close);
+    addTearDown(player.states.close);
+
+    await cubit.playVerse(surahId: 1, verseNumber: 3);
+    await cubit.repeatCurrentVerse(5);
+    // Five passes over the verse, no more.
+    for (var i = 0; i < 5; i++) {
+      player.finishVerse();
+      await _letItLand();
+    }
+
+    expect(cubit.state.verseNumber, 3);
+    expect(cubit.state.verseRepeats, 0);
+    expect(cubit.state.isPlaying, isFalse);
+  });
+
+  test('the repetition can be stopped early', () async {
+    final player = _FakePlayer();
+    final cubit = AudioPlayerCubit(player);
+    addTearDown(cubit.close);
+    addTearDown(player.states.close);
+
+    await cubit.playVerse(surahId: 1, verseNumber: 3);
+    await cubit.repeatCurrentVerse(7);
+    cubit.stopRepeatingVerse();
+    expect(cubit.state.verseRepeats, 0);
+
+    player.finishVerse();
+    await _letItLand();
+    // Back to normal: the recitation moves on to the next verse.
+    expect(cubit.state.verseNumber, 4);
+  });
 }

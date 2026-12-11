@@ -127,6 +127,19 @@ class _SurahReaderScreenState extends State<SurahReaderScreen> {
     }
   }
 
+  /// The verse the reader has in hand: the one they tapped, or failing that
+  /// the verse they were opened at.
+  int? _currentVerseNumber() {
+    final wanted = _activeVerseId;
+    if (wanted == null) return null;
+    final verseState = context.read<VerseCubit>().state;
+    if (verseState is! VerseLoaded) return wanted;
+    for (final verse in verseState.verses) {
+      if (verse.id == wanted || verse.verseNumber == wanted) return verse.verseNumber;
+    }
+    return wanted;
+  }
+
   /// Scrolling counts as reading: once the reader settles, the verse in front
   /// of them is remembered, so متابعة resumes there even if nothing was tapped.
   void _onScroll() {
@@ -335,14 +348,21 @@ class _SurahReaderScreenState extends State<SurahReaderScreen> {
               icon: const Icon(Icons.auto_stories_rounded),
               tooltip: 'عرض المصحف (صفحات)',
               onPressed: widget.onSwitchToMushaf ??
-                  () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => MushafReaderScreen(
-                            initialSurahId: widget.surah.id,
-                          ),
+                  () {
+                    final verseNumber = _currentVerseNumber();
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => MushafReaderScreen(
+                          initialSurahId: widget.surah.id,
+                          // Opens on the page of the verse being read, not the
+                          // first page of the surah.
+                          initialVerseKey:
+                              verseNumber == null ? null : '${widget.surah.id}:$verseNumber',
                         ),
                       ),
+                    );
+                  },
             ),
             IconButton(
               icon: const Icon(Icons.format_size),

@@ -24,6 +24,9 @@ class AudioPlayerState extends Equatable {
   /// running on to the next one.
   final bool stopAfterVerse;
 
+  /// How many times the current verse is being repeated, or 0 when it is not.
+  final int verseRepeats;
+
   const AudioPlayerState({
     this.isPlaying = false,
     this.position = Duration.zero,
@@ -39,6 +42,7 @@ class AudioPlayerState extends Equatable {
     this.sleepMinutesLeft = 0,
     this.playbackError,
     this.stopAfterVerse = false,
+    this.verseRepeats = 0,
   });
 
   AudioPlayerState copyWith({
@@ -57,6 +61,7 @@ class AudioPlayerState extends Equatable {
     String? playbackError,
     bool clearPlaybackError = false,
     bool? stopAfterVerse,
+    int? verseRepeats,
   }) {
     return AudioPlayerState(
       isPlaying: isPlaying ?? this.isPlaying,
@@ -73,6 +78,7 @@ class AudioPlayerState extends Equatable {
       sleepMinutesLeft: sleepMinutesLeft ?? this.sleepMinutesLeft,
       playbackError: clearPlaybackError ? null : (playbackError ?? this.playbackError),
       stopAfterVerse: stopAfterVerse ?? this.stopAfterVerse,
+      verseRepeats: verseRepeats ?? this.verseRepeats,
     );
   }
 
@@ -92,5 +98,6 @@ class AudioPlayerState extends Equatable {
         sleepMinutesLeft,
         playbackError,
         stopAfterVerse,
+        verseRepeats,
       ];
 }
