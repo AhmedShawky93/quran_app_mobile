@@ -38,8 +38,10 @@ class _FakePlayer implements AudioPlaybackService {
   @override
   Future<void> setLoop(bool loop) async => this.loop = loop;
 
+  final StreamController<PlayerState> states = StreamController<PlayerState>.broadcast();
+
   @override
-  Stream<PlayerState> get playerStateStream => const Stream<PlayerState>.empty();
+  Stream<PlayerState> get playerStateStream => states.stream;
   @override
   Stream<Duration> get positionStream => const Stream<Duration>.empty();
   @override

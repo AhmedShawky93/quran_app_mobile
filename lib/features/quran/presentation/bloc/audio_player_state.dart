@@ -20,6 +20,10 @@ class AudioPlayerState extends Equatable {
   /// Why the recitation is not sounding, or null when nothing went wrong.
   final String? playbackError;
 
+  /// True when the recitation should stop at the end of this verse instead of
+  /// running on to the next one.
+  final bool stopAfterVerse;
+
   const AudioPlayerState({
     this.isPlaying = false,
     this.position = Duration.zero,
@@ -34,6 +38,7 @@ class AudioPlayerState extends Equatable {
     this.isMiniPlayerVisible = false,
     this.sleepMinutesLeft = 0,
     this.playbackError,
+    this.stopAfterVerse = false,
   });
 
   AudioPlayerState copyWith({
@@ -51,6 +56,7 @@ class AudioPlayerState extends Equatable {
     int? sleepMinutesLeft,
     String? playbackError,
     bool clearPlaybackError = false,
+    bool? stopAfterVerse,
   }) {
     return AudioPlayerState(
       isPlaying: isPlaying ?? this.isPlaying,
@@ -66,6 +72,7 @@ class AudioPlayerState extends Equatable {
       isMiniPlayerVisible: isMiniPlayerVisible ?? this.isMiniPlayerVisible,
       sleepMinutesLeft: sleepMinutesLeft ?? this.sleepMinutesLeft,
       playbackError: clearPlaybackError ? null : (playbackError ?? this.playbackError),
+      stopAfterVerse: stopAfterVerse ?? this.stopAfterVerse,
     );
   }
 
@@ -84,5 +91,6 @@ class AudioPlayerState extends Equatable {
         isMiniPlayerVisible,
         sleepMinutesLeft,
         playbackError,
+        stopAfterVerse,
       ];
 }

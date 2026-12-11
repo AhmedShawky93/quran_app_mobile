@@ -66,6 +66,9 @@ class _MushafTabScreenState extends State<MushafTabScreen> {
                   key: ValueKey('mushaf_page_${activeSurah.id}'),
                   isTab: true,
                   initialSurahId: activeSurah.id,
+                  // Coming back to a stop in the middle of a surah opens the
+                  // page that verse is on, not the first page of the surah.
+                  initialVerseKey: activeVerse == null ? null : '${activeSurah.id}:$activeVerse',
                   onSwitchToVerses: () => setState(() => _mushafMode = false),
                 );
               }

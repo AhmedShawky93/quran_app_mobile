@@ -47,9 +47,42 @@ class MushafRepository {
   }
 
   /// Page that a verse key such as `2:255` sits on.
+  ///
+  /// This used to answer with the surah's first page, which put a reader who
+  /// stopped at 2:255 back at the top of Al-Baqarah. The pages of a surah are
+  /// contiguous, so the verse is found by looking at the pages themselves: a
+  /// proportional guess first, then outward from there until the key shows up.
   Future<int> pageOfVerse(String verseKey) async {
     final idx = await index();
-    final surahId = int.parse(verseKey.split(':').first);
-    return idx.surahById(surahId).startPage;
+    final parts = verseKey.split(':');
+    final surahId = int.parse(parts.first);
+    final verseNumber = parts.length > 1 ? int.parse(parts.last) : 1;
+    final info = idx.surahById(surahId);
+    final first = info.startPage;
+    final last = info.endPage;
+    if (verseNumber <= 1 || last <= first) return first;
+
+    // Verses are not the same length, but this lands within a page or two.
+    final span = last - first + 1;
+    final guess = first + ((verseNumber - 1) * span ~/ info.verses);
+    final start = guess.clamp(first, last);
+
+    for (var page = start; page <= last; page++) {
+      if (await _pageHasVerse(page, verseKey)) return page;
+    }
+    for (var page = start - 1; page >= first; page--) {
+      if (await _pageHasVerse(page, verseKey)) return page;
+    }
+    return first;
+  }
+
+  Future<bool> _pageHasVerse(int number, String verseKey) async {
+    final parsed = await page(number);
+    for (final row in parsed.rows) {
+      for (final token in row.tokens) {
+        if (token.verseKey == verseKey) return true;
+      }
+    }
+    return false;
   }
 }

@@ -122,7 +122,13 @@ class AudioPlayerCubit extends Cubit<AudioPlayerState> {
       emit(state.copyWith(isPlaying: isPlaying));
 
       if (playerState.processingState == ProcessingState.completed && !state.isRepeating) {
-        _advance();
+        if (state.stopAfterVerse) {
+          // The reader asked to stop at the end of this verse.
+          _range = null;
+          emit(state.copyWith(isPlaying: false, stopAfterVerse: false));
+        } else {
+          _advance();
+        }
       }
     });
 
@@ -353,6 +359,12 @@ class AudioPlayerCubit extends Cubit<AudioPlayerState> {
     emit(state.copyWith(speed: speed));
     await _audioService.setSpeed(speed);
     PlaybackPreferencesStore.instance.setSpeed(speed);
+  }
+
+  /// Stops the recitation when the verse that is playing ends, instead of
+  /// running on to the next one.
+  void toggleStopAfterVerse() {
+    emit(state.copyWith(stopAfterVerse: !state.stopAfterVerse));
   }
 
   Future<void> toggleRepeat() async {

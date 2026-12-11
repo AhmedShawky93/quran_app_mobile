@@ -36,6 +36,11 @@ class MushafReaderScreen extends StatefulWidget {
   final bool isTab;
   final VoidCallback? onSwitchToVerses;
 
+  /// A verse to open at, such as `2:255`, used when the reader is coming back
+  /// to where they stopped. Takes precedence over [initialSurahId]'s first
+  /// page.
+  final String? initialVerseKey;
+
   /// Where a page comes from. Defaults to the bundled mushaf; tests pass their
   /// own to exercise the failure path.
   final Future<MushafPage> Function(int page)? loadPage;
@@ -44,6 +49,7 @@ class MushafReaderScreen extends StatefulWidget {
     super.key,
     this.initialPage,
     this.initialSurahId,
+    this.initialVerseKey,
     this.isTab = false,
     this.onSwitchToVerses,
     this.loadPage,
@@ -92,6 +98,15 @@ class _MushafReaderScreenState extends State<MushafReaderScreen> {
     var start = widget.initialPage ?? _bookmarks.lastPage ?? 1;
     if (widget.initialSurahId != null) {
       start = index.surahById(widget.initialSurahId!).startPage;
+    }
+    final verseKey = widget.initialVerseKey;
+    if (verseKey != null) {
+      try {
+        start = await _repo.pageOfVerse(verseKey);
+        _highlightVerseKey = verseKey;
+      } catch (_) {
+        // A verse that cannot be placed still opens its surah.
+      }
     }
     start = start.clamp(1, index.pages);
     if (!mounted) return;

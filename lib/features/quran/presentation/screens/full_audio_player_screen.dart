@@ -279,6 +279,22 @@ class _FullAudioPlayerScreenState extends State<FullAudioPlayerScreen> with Sing
                         ),
                         const SizedBox(width: 10),
 
+                        // Stop at the end of this verse
+                        IconButton(
+                          icon: Icon(
+                            state.stopAfterVerse ? Icons.stop_circle : Icons.stop_circle_outlined,
+                            color: state.stopAfterVerse
+                                ? AppTheme.brightGold
+                                : (isDark ? Colors.white60 : Colors.black45),
+                            size: 24,
+                          ),
+                          tooltip: state.stopAfterVerse ? 'سيتوقف بعد هذه الآية' : 'التوقف بعد هذه الآية',
+                          onPressed: () {
+                            context.read<AudioPlayerCubit>().toggleStopAfterVerse();
+                          },
+                        ),
+                        const SizedBox(width: 10),
+
                         // Sleep timer
                         IconButton(
                           icon: Icon(
