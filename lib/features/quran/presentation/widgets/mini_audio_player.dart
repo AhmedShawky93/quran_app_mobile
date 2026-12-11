@@ -64,15 +64,25 @@ class MiniAudioPlayer extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                       child: Row(
                         children: [
-                          // Play / Pause Icon Button
+                          // Play / Pause, or a retry when the verse would not
+                          // load. Without this the mini player sits there
+                          // doing nothing when tapped.
                           IconButton(
                             icon: Icon(
-                              state.isPlaying ? Icons.pause_circle_filled : Icons.play_circle_fill,
+                              state.playbackError != null
+                                  ? Icons.refresh_rounded
+                                  : (state.isPlaying ? Icons.pause_circle_filled : Icons.play_circle_fill),
                               color: AppTheme.brightGold,
                               size: 34,
                             ),
+                            tooltip: state.playbackError != null ? 'إعادة المحاولة' : null,
                             onPressed: () {
-                              context.read<AudioPlayerCubit>().togglePlayPause();
+                              final cubit = context.read<AudioPlayerCubit>();
+                              if (cubit.state.playbackError != null) {
+                                cubit.retryPlayback();
+                              } else {
+                                cubit.togglePlayPause();
+                              }
                             },
                           ),
 
@@ -96,11 +106,13 @@ class MiniAudioPlayer extends StatelessWidget {
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
-                                  state.currentReciter.name,
+                                  state.playbackError ?? state.currentReciter.name,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
-                                    color: AppTheme.quranGold.withOpacity(0.8),
+                                    color: state.playbackError != null
+                                        ? Colors.orangeAccent
+                                        : AppTheme.quranGold.withOpacity(0.8),
                                     fontSize: 12,
                                   ),
                                 ),

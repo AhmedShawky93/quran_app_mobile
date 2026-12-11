@@ -1,9 +1,12 @@
 import 'dart:async';
 
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:quran_app_mobile/core/network/audio_playback_service.dart';
 import 'package:quran_app_mobile/features/quran/presentation/bloc/audio_player_cubit.dart';
+import 'package:quran_app_mobile/features/quran/presentation/widgets/mini_audio_player.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// A sound engine that can be told to refuse, so the failure path is exercised
@@ -105,5 +108,32 @@ void main() {
     await cubit.playVerse(surahId: 1, verseNumber: 2);
     expect(cubit.state.playbackError, isNull);
     expect(cubit.state.isPlaying, isTrue);
+  });
+
+  testWidgets('the mini player shows why it is silent and retries from its button', (tester) async {
+    final player = _FakePlayer(refuses: true);
+    final cubit = AudioPlayerCubit(player);
+    addTearDown(cubit.close);
+
+    await tester.pumpWidget(
+      BlocProvider<AudioPlayerCubit>.value(
+        value: cubit,
+        child: const MaterialApp(home: Scaffold(body: MiniAudioPlayer())),
+      ),
+    );
+
+    await cubit.playVerse(surahId: 1, verseNumber: 1);
+    await tester.pump();
+
+    expect(find.text(AudioPlayerCubit.playbackErrorMessage), findsOneWidget);
+    expect(find.byIcon(Icons.refresh_rounded), findsOneWidget);
+
+    player.refuses = false;
+    await tester.tap(find.byIcon(Icons.refresh_rounded));
+    await tester.pump();
+
+    expect(player.requested, hasLength(2));
+    expect(cubit.state.playbackError, isNull);
+    expect(find.byIcon(Icons.pause_circle_filled), findsOneWidget);
   });
 }
