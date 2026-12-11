@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/di/service_locator.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/theme_cubit.dart';
+import '../../../../core/widgets/load_problem_view.dart';
 import '../../domain/entities/surah.dart';
 import '../../domain/entities/verse.dart';
 import '../bloc/surah_cubit.dart';
@@ -305,29 +306,6 @@ class _SurahReaderScreenState extends State<SurahReaderScreen> {
               tooltip: isDark ? 'الوضع النهاري' : 'الوضع الليلي',
               onPressed: () => context.read<ThemeCubit>().toggleTheme(),
             ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 6),
-              child: Center(
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: (isDark ? AppTheme.darkSurfaceElevated : const Color(0xFFF1EAD8)),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: (isDark ? AppTheme.brightGold : AppTheme.deepGold).withOpacity(0.5),
-                    ),
-                  ),
-                  child: Text(
-                    '${widget.surah.totalVerses} آية',
-                    style: TextStyle(
-                      color: isDark ? AppTheme.brightGold : AppTheme.forestGreen,
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-              ),
-            ),
           ],
         ),
         body: Column(
@@ -339,20 +317,28 @@ class _SurahReaderScreenState extends State<SurahReaderScreen> {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    _getJuzName(widget.surah.id),
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: isDark ? AppTheme.darkTextSecondary : AppTheme.lightTextSecondary,
+                  Flexible(
+                    child: Text(
+                      _getJuzName(widget.surah.id),
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: isDark ? AppTheme.darkTextSecondary : AppTheme.lightTextSecondary,
+                      ),
                     ),
                   ),
-                  Text(
-                    'سورة ${widget.surah.nameAr} - ${widget.surah.revelationType}',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: isDark ? AppTheme.darkTextSecondary : AppTheme.lightTextSecondary,
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      'سورة ${widget.surah.nameAr} - ${widget.surah.revelationType}',
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.end,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: isDark ? AppTheme.darkTextSecondary : AppTheme.lightTextSecondary,
+                      ),
                     ),
                   ),
                 ],
@@ -368,23 +354,15 @@ class _SurahReaderScreenState extends State<SurahReaderScreen> {
                   }
                 },
                 builder: (context, state) {
-                  if (state is VerseLoading) {
+                  if (state is VerseLoading || state is VerseInitial) {
                     return const Center(child: CircularProgressIndicator());
                   } else if (state is VerseError) {
-                    return Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Icons.error_outline, size: 48, color: Colors.orangeAccent),
-                          const SizedBox(height: 12),
-                          Text(state.message),
-                          const SizedBox(height: 14),
-                          ElevatedButton(
-                            onPressed: () => context.read<VerseCubit>().fetchVerses(widget.surah.id),
-                            child: const Text('إعادة المحاولة'),
-                          ),
-                        ],
-                      ),
+                    // The exception text is not shown: it tells a reader
+                    // nothing they can act on, and the retry is what helps.
+                    return LoadProblemView(
+                      title: 'تعذر فتح سورة ${widget.surah.nameAr}',
+                      hint: 'آيات السورة محفوظة داخل التطبيق، فإن تكرر هذا فأعد تشغيله.',
+                      onRetry: () => context.read<VerseCubit>().fetchVerses(widget.surah.id),
                     );
                   } else if (state is VerseLoaded) {
                     final verses = state.verses;
@@ -408,8 +386,24 @@ class _SurahReaderScreenState extends State<SurahReaderScreen> {
                       ),
                       child: BlocConsumer<AudioPlayerCubit, AudioPlayerState>(
                         listenWhen: (prev, curr) =>
-                            curr.isPlaying && (curr.verseNumber != prev.verseNumber || curr.surahId != prev.surahId),
+                            (curr.isPlaying && (curr.verseNumber != prev.verseNumber || curr.surahId != prev.surahId)) ||
+                            (curr.playbackError != null && curr.playbackError != prev.playbackError),
                         listener: (context, audioState) {
+                          if (audioState.playbackError != null) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  audioState.playbackError!,
+                                  style: const TextStyle(fontFamily: 'Amiri'),
+                                ),
+                                action: SnackBarAction(
+                                  label: 'إعادة المحاولة',
+                                  onPressed: context.read<AudioPlayerCubit>().retryPlayback,
+                                ),
+                              ),
+                            );
+                            return;
+                          }
                           if (audioState.isPlaying && audioState.surahId == widget.surah.id) {
                             _scrollToVerseNumber(audioState.verseNumber, verses, showBasmalah);
                           } else if (audioState.isPlaying && audioState.surahId != widget.surah.id) {
@@ -815,15 +809,22 @@ class _SurahReaderScreenState extends State<SurahReaderScreen> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    // Tajweed Legend dots
-                    Row(
-                      children: [
-                        _buildDot('مد', AppTheme.tajweedMad),
-                        const SizedBox(width: 8),
-                        _buildDot('غنة', AppTheme.tajweedGhunnah),
-                        const SizedBox(width: 8),
-                        _buildDot('قلقلة', AppTheme.tajweedQalqalah),
-                      ],
+                    // Tajweed legend dots. They shrink instead of pushing the
+                    // buttons off a narrow screen.
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: AlignmentDirectional.centerStart,
+                        child: Row(
+                          children: [
+                            _buildDot('مد', AppTheme.tajweedMad),
+                            const SizedBox(width: 8),
+                            _buildDot('غنة', AppTheme.tajweedGhunnah),
+                            const SizedBox(width: 8),
+                            _buildDot('قلقلة', AppTheme.tajweedQalqalah),
+                          ],
+                        ),
+                      ),
                     ),
 
                     // Quick Action Icons (Aa, Tajweed, Day/Night)

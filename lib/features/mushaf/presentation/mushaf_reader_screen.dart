@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/di/service_locator.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/load_problem_view.dart';
 import '../../quran/data/datasources/tadabbur_notes_store.dart';
 import '../../quran/data/datasources/wird_plan.dart';
 import '../../quran/domain/entities/surah.dart';
@@ -328,52 +329,6 @@ class _MushafReaderScreenState extends State<MushafReaderScreen> {
       return;
     }
     _showVerseActions(verse, surah);
-  }
-
-  /// A page that will not load says so, with a way out, instead of spinning
-  /// forever.
-  Widget _problem({
-    required String message,
-    required String hint,
-    required VoidCallback onRetry,
-  }) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final accent = isDark ? AppTheme.brightGold : AppTheme.forestGreen;
-    final secondary = isDark ? AppTheme.darkTextSecondary : AppTheme.lightTextSecondary;
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(28),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.menu_book_outlined, size: 46, color: accent),
-            const SizedBox(height: 14),
-            Text(
-              message,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontFamily: 'Amiri',
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-                color: accent,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              hint,
-              textAlign: TextAlign.center,
-              style: TextStyle(fontFamily: 'Amiri', fontSize: 14, color: secondary),
-            ),
-            const SizedBox(height: 16),
-            FilledButton(
-              onPressed: () => onRetry(),
-              style: FilledButton.styleFrom(backgroundColor: accent),
-              child: const Text('إعادة المحاولة', style: TextStyle(fontFamily: 'Amiri')),
-            ),
-          ],
-        ),
-      ),
-    );
   }
 
   void _showVerseActions(Verse verse, Surah surah) {
@@ -957,8 +912,8 @@ class _MushafReaderScreenState extends State<MushafReaderScreen> {
           ],
         ),
         body: _indexFailed
-            ? _problem(
-                message: 'تعذر فتح المصحف',
+            ? LoadProblemView(
+                title: 'تعذر فتح المصحف',
                 hint: 'ملفات المصحف موجودة داخل التطبيق، فإن تكرر هذا فأعد تشغيله.',
                 onRetry: _bootstrap,
               )
@@ -978,8 +933,8 @@ class _MushafReaderScreenState extends State<MushafReaderScreen> {
                     future: _pageData(number),
                     builder: (context, snapshot) {
                       if (snapshot.hasError) {
-                        return _problem(
-                          message: 'تعذر تحميل الصفحة ${toArabicDigits(number)}',
+                        return LoadProblemView(
+                          title: 'تعذر تحميل الصفحة ${toArabicDigits(number)}',
                           hint: 'الصفحة لم تُقرأ من ملفات التطبيق.',
                           onRetry: () => _retryPage(number),
                         );

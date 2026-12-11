@@ -17,6 +17,9 @@ class AudioPlayerState extends Equatable {
   /// Minutes left on the sleep timer, or 0 when it is off.
   final int sleepMinutesLeft;
 
+  /// Why the recitation is not sounding, or null when nothing went wrong.
+  final String? playbackError;
+
   const AudioPlayerState({
     this.isPlaying = false,
     this.position = Duration.zero,
@@ -30,6 +33,7 @@ class AudioPlayerState extends Equatable {
     this.isRepeating = false,
     this.isMiniPlayerVisible = false,
     this.sleepMinutesLeft = 0,
+    this.playbackError,
   });
 
   AudioPlayerState copyWith({
@@ -45,6 +49,8 @@ class AudioPlayerState extends Equatable {
     bool? isRepeating,
     bool? isMiniPlayerVisible,
     int? sleepMinutesLeft,
+    String? playbackError,
+    bool clearPlaybackError = false,
   }) {
     return AudioPlayerState(
       isPlaying: isPlaying ?? this.isPlaying,
@@ -59,6 +65,7 @@ class AudioPlayerState extends Equatable {
       isRepeating: isRepeating ?? this.isRepeating,
       isMiniPlayerVisible: isMiniPlayerVisible ?? this.isMiniPlayerVisible,
       sleepMinutesLeft: sleepMinutesLeft ?? this.sleepMinutesLeft,
+      playbackError: clearPlaybackError ? null : (playbackError ?? this.playbackError),
     );
   }
 
@@ -75,5 +82,7 @@ class AudioPlayerState extends Equatable {
         speed,
         isRepeating,
         isMiniPlayerVisible,
+        sleepMinutesLeft,
+        playbackError,
       ];
 }

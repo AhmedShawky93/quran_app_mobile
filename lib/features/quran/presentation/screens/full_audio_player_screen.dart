@@ -238,6 +238,30 @@ class _FullAudioPlayerScreenState extends State<FullAudioPlayerScreen> with Sing
 
                     const SizedBox(height: 14),
 
+                    // A recitation that would not load says so, with a retry,
+                    // instead of a player that looks like it is playing.
+                    if (state.playbackError != null)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const Icon(Icons.cloud_off_rounded, size: 18, color: Colors.orangeAccent),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                state.playbackError!,
+                                style: const TextStyle(fontFamily: 'Amiri', fontSize: 13),
+                              ),
+                            ),
+                            TextButton(
+                              onPressed: context.read<AudioPlayerCubit>().retryPlayback,
+                              child: const Text('إعادة المحاولة', style: TextStyle(fontFamily: 'Amiri')),
+                            ),
+                          ],
+                        ),
+                      ),
+
                     // Main Playback Controls Row
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,

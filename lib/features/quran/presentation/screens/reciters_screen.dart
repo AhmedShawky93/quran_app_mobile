@@ -51,7 +51,6 @@ class RecitersScreen extends StatelessWidget {
             return BlocBuilder<AudioPlayerCubit, AudioPlayerState>(
               builder: (context, state) {
                 final isSelected = state.currentReciter.id == reciter.id;
-                final isFavourite = FavouriteReciterStore.instance.isFavourite(reciter.id);
 
                 return Container(
                   margin: const EdgeInsets.only(bottom: 14),
@@ -122,20 +121,7 @@ class RecitersScreen extends StatelessWidget {
                               // "استماع وتحميل" Button
                               InkWell(
                                 borderRadius: BorderRadius.circular(12),
-                                onTap: () {
-                                  context.read<AudioPlayerCubit>().setReciter(reciter);
-                                  context.read<AudioPlayerCubit>().playVerse(
-                                        surahId: state.surahId,
-                                        verseNumber: state.verseNumber,
-                                        surahName: state.surahName,
-                                        verseText: state.verseText,
-                                        reciter: reciter,
-                                      );
-                                  Navigator.push(
-                                    context,
-                                    MaterialPageRoute(builder: (_) => const FullAudioPlayerScreen()),
-                                  );
-                                },
+                                onTap: () => _listen(context, reciter, state),
                                 child: Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                                   decoration: BoxDecoration(
@@ -153,7 +139,7 @@ class RecitersScreen extends StatelessWidget {
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
                                       Text(
-                                        'استماع وتحميل',
+                                        'استماع',
                                         style: TextStyle(
                                           color: Colors.white,
                                           fontWeight: FontWeight.bold,
@@ -161,48 +147,55 @@ class RecitersScreen extends StatelessWidget {
                                         ),
                                       ),
                                       SizedBox(width: 6),
-                                      Icon(Icons.download, color: AppTheme.brightGold, size: 16),
+                                      Icon(Icons.play_arrow_rounded, color: AppTheme.brightGold, size: 18),
                                     ],
                                   ),
                                 ),
                               ),
                               const SizedBox(height: 8),
-                              InkWell(
-                                borderRadius: BorderRadius.circular(12),
-                                onTap: () async {
-                                  final store = FavouriteReciterStore.instance;
-                                  if (isFavourite) {
-                                    await store.clear();
-                                  } else {
-                                    await store.setFavourite(reciter.id);
-                                    if (context.mounted) {
-                                      context.read<AudioPlayerCubit>().setReciter(reciter);
-                                    }
-                                  }
+                              ListenableBuilder(
+                                listenable: FavouriteReciterStore.instance,
+                                builder: (context, _) {
+                                  final isFavourite =
+                                      FavouriteReciterStore.instance.isFavourite(reciter.id);
+                                  return InkWell(
+                                    borderRadius: BorderRadius.circular(12),
+                                    onTap: () async {
+                                      final store = FavouriteReciterStore.instance;
+                                      if (isFavourite) {
+                                        await store.clear();
+                                      } else {
+                                        await store.setFavourite(reciter.id);
+                                        if (context.mounted) {
+                                          context.read<AudioPlayerCubit>().setReciter(reciter);
+                                        }
+                                      }
+                                    },
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          isFavourite ? Icons.star_rounded : Icons.star_border_rounded,
+                                          size: 18,
+                                          color: AppTheme.quranGold,
+                                        ),
+                                        const SizedBox(width: 4),
+                                        Text(
+                                          isFavourite ? 'قارئي المفضل' : 'اجعله قارئي المفضل',
+                                          style: TextStyle(
+                                            fontFamily: 'Amiri',
+                                            fontSize: 13,
+                                            color: isFavourite
+                                                ? AppTheme.quranGold
+                                                : (isDark
+                                                    ? AppTheme.darkTextSecondary
+                                                    : AppTheme.lightTextSecondary),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  );
                                 },
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      isFavourite ? Icons.star_rounded : Icons.star_border_rounded,
-                                      size: 18,
-                                      color: AppTheme.quranGold,
-                                    ),
-                                    const SizedBox(width: 4),
-                                    Text(
-                                      isFavourite ? 'قارئي المفضل' : 'اجعله قارئي المفضل',
-                                      style: TextStyle(
-                                        fontFamily: 'Amiri',
-                                        fontSize: 13,
-                                        color: isFavourite
-                                            ? AppTheme.quranGold
-                                            : (isDark
-                                                ? AppTheme.darkTextSecondary
-                                                : AppTheme.lightTextSecondary),
-                                      ),
-                                    ),
-                                  ],
-                                ),
                               ),
                             ],
                           ),
@@ -218,4 +211,34 @@ class RecitersScreen extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Starts a reciter and opens the player only when the sound actually started.
+/// A recitation that will not load is reported where he tapped, instead of
+/// leaving him on a silent player.
+Future<void> _listen(BuildContext context, ReciterModel reciter, AudioPlayerState state) async {
+  final cubit = context.read<AudioPlayerCubit>();
+  cubit.setReciter(reciter);
+  await cubit.playVerse(
+    surahId: state.surahId,
+    verseNumber: state.verseNumber,
+    surahName: state.surahName,
+    verseText: state.verseText,
+    reciter: reciter,
+  );
+  if (!context.mounted) return;
+  final error = cubit.state.playbackError;
+  if (error != null) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(error, style: const TextStyle(fontFamily: 'Amiri')),
+        action: SnackBarAction(label: 'إعادة المحاولة', onPressed: cubit.retryPlayback),
+      ),
+    );
+    return;
+  }
+  await Navigator.push(
+    context,
+    MaterialPageRoute(builder: (_) => const FullAudioPlayerScreen()),
+  );
 }

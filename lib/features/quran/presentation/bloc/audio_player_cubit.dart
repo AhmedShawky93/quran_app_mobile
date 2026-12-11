@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:just_audio/just_audio.dart';
-import '../../../../core/network/audio_player_service.dart';
+import '../../../../core/network/audio_playback_service.dart';
 import '../../data/datasources/favourite_reciter_store.dart';
 import '../../data/datasources/playback_preferences_store.dart';
 import '../../data/datasources/quran_local_data_source.dart';
@@ -11,13 +11,21 @@ import '../../domain/entities/sleep_timer.dart';
 import 'audio_player_state.dart';
 
 class AudioPlayerCubit extends Cubit<AudioPlayerState> {
-  final AudioPlayerService _audioService;
+  /// What the reader is told when a recitation will not load.
+  static const String playbackErrorMessage =
+      'تعذر تشغيل التلاوة. تحقق من اتصالك بالإنترنت ثم أعد المحاولة.';
+
+  final AudioPlaybackService _audioService;
   final QuranLocalDataSource? _localDataSource;
   StreamSubscription? _playerStateSubscription;
   StreamSubscription? _positionSubscription;
   StreamSubscription? _durationSubscription;
   bool _isTransitioning = false;
   RecitationRange? _range;
+
+  /// The last address the player was asked for, so a failed recitation can be
+  /// asked for again.
+  String? _lastUrl;
 
   /// The stretch being recited with repeats, if one is running.
   RecitationRange? get activeRange => _range;
@@ -44,11 +52,15 @@ class AudioPlayerCubit extends Cubit<AudioPlayerState> {
 
   SleepTimer get sleepTimer => _sleepTimer;
 
+  /// True once the reader has set speed or repeat himself, so a slow restore
+  /// cannot overwrite his choice with the saved one.
+  bool _preferencesChosen = false;
+
   /// The speed and repeat choice of the last session.
   Future<void> _restorePlaybackPreferences() async {
     final store = PlaybackPreferencesStore.instance;
     await store.ensureLoaded();
-    if (isClosed) return;
+    if (isClosed || _preferencesChosen) return;
     emit(state.copyWith(speed: store.speed, isRepeating: store.repeat));
     await _audioService.setSpeed(store.speed);
     await _audioService.setLoop(store.repeat);
@@ -188,6 +200,8 @@ class AudioPlayerCubit extends Cubit<AudioPlayerState> {
     final globalId = getGlobalVerseId(surahId, verseNumber);
     final url = activeReciter.getAudioUrl(globalId);
 
+    _lastUrl = url;
+
     emit(state.copyWith(
       currentReciter: activeReciter,
       surahId: surahId,
@@ -196,9 +210,29 @@ class AudioPlayerCubit extends Cubit<AudioPlayerState> {
       verseText: verseText ?? state.verseText,
       isMiniPlayerVisible: true,
       isPlaying: true,
+      clearPlaybackError: true,
     ));
 
-    await _audioService.playUrl(url);
+    await _startPlayback(url);
+  }
+
+  /// Asks the player for the same verse again after it would not start.
+  Future<void> retryPlayback() async {
+    final url = _lastUrl;
+    if (url == null) return;
+    emit(state.copyWith(isPlaying: true, clearPlaybackError: true));
+    await _startPlayback(url);
+  }
+
+  /// Starts [url] and tells the truth about it: a verse that would not load is
+  /// not left looking like it is playing.
+  Future<void> _startPlayback(String url) async {
+    final started = await _audioService.playUrl(url);
+    if (isClosed) return;
+    if (!started) {
+      emit(state.copyWith(isPlaying: false, playbackError: playbackErrorMessage));
+      return;
+    }
     await _audioService.setSpeed(state.speed);
     await _audioService.setLoop(state.isRepeating);
   }
@@ -315,12 +349,14 @@ class AudioPlayerCubit extends Cubit<AudioPlayerState> {
   }
 
   Future<void> changeSpeed(double speed) async {
+    _preferencesChosen = true;
     emit(state.copyWith(speed: speed));
     await _audioService.setSpeed(speed);
     PlaybackPreferencesStore.instance.setSpeed(speed);
   }
 
   Future<void> toggleRepeat() async {
+    _preferencesChosen = true;
     final newRepeat = !state.isRepeating;
     emit(state.copyWith(isRepeating: newRepeat));
     PlaybackPreferencesStore.instance.setRepeat(newRepeat);
