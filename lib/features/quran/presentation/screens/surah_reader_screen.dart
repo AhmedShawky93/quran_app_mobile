@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/di/service_locator.dart';
@@ -49,10 +51,20 @@ class _SurahReaderScreenState extends State<SurahReaderScreen> {
   double _fontSize = 24.0;
   bool _tajweedEnabled = true;
 
+  /// Rows in the verse list currently on screen, basmalah header included, and
+  /// whether it has one. Used to turn a scroll offset into a verse.
+  int _listRowCount = 0;
+  bool _listHasBasmalah = false;
+
+  /// Waits for the reader to stop scrolling before the place is remembered.
+  Timer? _progressSaveTimer;
+  int? _lastSavedVerseNumber;
+
   @override
   void initState() {
     super.initState();
     _activeVerseId = widget.initialVerseId;
+    _scrollController.addListener(_onScroll);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final verseState = context.read<VerseCubit>().state;
       if (verseState is! VerseLoaded || verseState.verses.isEmpty || verseState.verses.first.surahId != widget.surah.id) {
@@ -70,19 +82,39 @@ class _SurahReaderScreenState extends State<SurahReaderScreen> {
     }
   }
 
+  /// The height of one row of the verse list, measured from what is on screen
+  /// rather than guessed: verse cards differ in height, so the old fixed
+  /// number put long jumps well off target.
+  double _rowExtent() {
+    if (!_scrollController.hasClients || _listRowCount <= 0) return 120.0;
+    final position = _scrollController.position;
+    final extent = (position.maxScrollExtent + position.viewportDimension) / _listRowCount;
+    return (extent.isFinite && extent > 1) ? extent : 120.0;
+  }
+
+  /// The row the reader is looking at.
+  int _rowAtOffset(double offset) {
+    if (_listRowCount <= 0) return 0;
+    return (offset / _rowExtent()).floor().clamp(0, _listRowCount - 1);
+  }
+
+  void _jumpToRow(int listIndex) {
+    if (!_scrollController.hasClients) return;
+    final target = (listIndex * _rowExtent()).clamp(0.0, _scrollController.position.maxScrollExtent);
+    _scrollController.animateTo(
+      target,
+      duration: const Duration(milliseconds: 500),
+      curve: Curves.easeInOut,
+    );
+  }
+
   void _scrollToInitialVerse(List<Verse> verses) {
     if (_activeVerseId == null) return;
     final index = verses.indexWhere((v) => v.id == _activeVerseId || v.verseNumber == _activeVerseId);
     if (index > 0) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (_scrollController.hasClients) {
-          final targetOffset = index * 120.0;
-          final maxScroll = _scrollController.position.maxScrollExtent;
-          _scrollController.animateTo(
-            targetOffset.clamp(0.0, maxScroll),
-            duration: const Duration(milliseconds: 600),
-            curve: Curves.easeInOut,
-          );
+          _jumpToRow(_listHasBasmalah ? index + 1 : index);
         }
       });
     }
@@ -91,14 +123,28 @@ class _SurahReaderScreenState extends State<SurahReaderScreen> {
   void _scrollToVerseNumber(int verseNumber, List<Verse> verses, bool showBasmalah) {
     final index = verses.indexWhere((v) => v.verseNumber == verseNumber);
     if (index >= 0 && _scrollController.hasClients) {
-      final listIndex = showBasmalah ? index + 1 : index;
-      final targetOffset = (listIndex * 120.0).clamp(0.0, _scrollController.position.maxScrollExtent);
-      _scrollController.animateTo(
-        targetOffset,
-        duration: const Duration(milliseconds: 500),
-        curve: Curves.easeInOut,
-      );
+      _jumpToRow(showBasmalah ? index + 1 : index);
     }
+  }
+
+  /// Scrolling counts as reading: once the reader settles, the verse in front
+  /// of them is remembered, so متابعة resumes there even if nothing was tapped.
+  void _onScroll() {
+    _progressSaveTimer?.cancel();
+    _progressSaveTimer = Timer(const Duration(milliseconds: 700), _rememberVisibleVerse);
+  }
+
+  void _rememberVisibleVerse() {
+    if (!mounted || !_scrollController.hasClients) return;
+    final verseState = context.read<VerseCubit>().state;
+    if (verseState is! VerseLoaded || verseState.verses.isEmpty) return;
+    var row = _rowAtOffset(_scrollController.position.pixels);
+    if (_listHasBasmalah) row -= 1;
+    if (row < 0 || row >= verseState.verses.length) return;
+    final verse = verseState.verses[row];
+    if (_lastSavedVerseNumber == verse.verseNumber) return;
+    _lastSavedVerseNumber = verse.verseNumber;
+    _saveProgress(verse.verseNumber);
   }
 
   void _saveProgress(int verseId) {
@@ -111,6 +157,7 @@ class _SurahReaderScreenState extends State<SurahReaderScreen> {
 
   @override
   void dispose() {
+    _progressSaveTimer?.cancel();
     _scrollController.dispose();
     super.dispose();
   }
@@ -218,6 +265,7 @@ class _SurahReaderScreenState extends State<SurahReaderScreen> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final showBasmalah = widget.surah.id != 1 && widget.surah.id != 9;
+    _listHasBasmalah = showBasmalah;
     final readingState = context.watch<ReadingProgressCubit>().state;
     final savedProgress = (readingState is ReadingProgressLoaded) ? readingState.readingProgress : null;
     final hasStopInThisSurah = savedProgress != null && savedProgress.lastSurahId == widget.surah.id;
@@ -366,6 +414,7 @@ class _SurahReaderScreenState extends State<SurahReaderScreen> {
                     );
                   } else if (state is VerseLoaded) {
                     final verses = state.verses;
+                    _listRowCount = showBasmalah ? verses.length + 1 : verses.length;
 
                     return Container(
                       margin: const EdgeInsets.all(12),

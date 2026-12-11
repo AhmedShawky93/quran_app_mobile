@@ -49,14 +49,24 @@ class _SilentPlayer implements AudioPlaybackService {
   Stream<Duration?> get durationStream => const Stream<Duration?>.empty();
 }
 
-/// Two verses of a surah whose global ayah ids differ from their verse
-/// numbers, which is the case for every surah after the first.
+/// Verses of a surah whose global ayah ids differ from their verse numbers,
+/// which is the case for every surah after the first.
 class _TwoVerseRepository implements QuranRepository {
+  _TwoVerseRepository({this.verseCount = 2});
+
+  final int verseCount;
+
   @override
-  Future<List<Verse>> getSurahVerses(int surahId) async => const [
-        Verse(id: 1001, surahId: 2, verseNumber: 1, textUthmani: 'آية أولى', textSimple: 'آية أولى'),
-        Verse(id: 1002, surahId: 2, verseNumber: 2, textUthmani: 'آية ثانية', textSimple: 'آية ثانية'),
-      ];
+  Future<List<Verse>> getSurahVerses(int surahId) async => List<Verse>.generate(
+        verseCount,
+        (i) => Verse(
+          id: 1000 + i + 1,
+          surahId: 2,
+          verseNumber: i + 1,
+          textUthmani: 'آية رقم ${i + 1}',
+          textSimple: 'آية رقم ${i + 1}',
+        ),
+      );
 
   @override
   Future<List<Surah>> getSurahs() async => const <Surah>[];
@@ -141,7 +151,7 @@ void main() {
     await _settle(tester);
 
     final secondVerse = find.byWidgetPredicate(
-      (w) => w is RichText && w.text.toPlainText().contains('آية ثانية'),
+      (w) => w is RichText && w.text.toPlainText().contains('آية رقم 2'),
     );
     expect(secondVerse, findsOneWidget);
     await tester.tap(secondVerse);
@@ -154,5 +164,63 @@ void main() {
     // The verse's own number, not its global ayah id (1002 here).
     expect(saved!.lastVerseId, 2);
     expect(saved.lastSurahId, 2);
+  });
+
+  testWidgets('scrolling remembers the verse in front of the reader', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2220);
+    tester.view.devicePixelRatio = 3.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final repository = _TwoVerseRepository(verseCount: 40);
+    final verseCubit = VerseCubit(GetSurahVersesUseCase(repository));
+    final progressCubit = ReadingProgressCubit(
+      SaveReadingProgressUseCase(repository),
+      GetReadingProgressUseCase(repository),
+    );
+    final surahCubit = SurahCubit(GetSurahsUseCase(repository));
+    final bookmarkCubit = BookmarkCubit(
+      AddBookmarkUseCase(repository),
+      RemoveBookmarkUseCase(repository),
+      GetBookmarksUseCase(repository),
+    );
+    final audioCubit = AudioPlayerCubit(_SilentPlayer());
+    addTearDown(verseCubit.close);
+    addTearDown(progressCubit.close);
+    addTearDown(surahCubit.close);
+    addTearDown(bookmarkCubit.close);
+    addTearDown(audioCubit.close);
+
+    await tester.pumpWidget(
+      MultiBlocProvider(
+        providers: [
+          BlocProvider<VerseCubit>.value(value: verseCubit),
+          BlocProvider<ReadingProgressCubit>.value(value: progressCubit),
+          BlocProvider<SurahCubit>.value(value: surahCubit),
+          BlocProvider<BookmarkCubit>.value(value: bookmarkCubit),
+          BlocProvider<AudioPlayerCubit>.value(value: audioCubit),
+        ],
+        child: const MaterialApp(
+          home: SurahReaderScreen(
+            surah: Surah(id: 2, nameAr: 'البقرة', nameEn: 'Al-Baqarah', revelationType: 'مدنية', totalVerses: 40),
+          ),
+        ),
+      ),
+    );
+    await _settle(tester);
+
+    expect(progressCubit.state, isA<ReadingProgressInitial>());
+
+    await tester.drag(find.byType(ListView), const Offset(0, -1800));
+    await _settle(tester);
+    // The save waits for the reader to stop scrolling.
+    await tester.pump(const Duration(milliseconds: 900));
+
+    final progress = progressCubit.state;
+    expect(progress, isA<ReadingProgressLoaded>());
+    final saved = (progress as ReadingProgressLoaded).readingProgress!;
+    expect(saved.lastSurahId, 2);
+    expect(saved.lastVerseId, greaterThan(3));
+    expect(saved.lastVerseId, lessThanOrEqualTo(40));
   });
 }
