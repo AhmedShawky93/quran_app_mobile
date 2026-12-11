@@ -659,7 +659,12 @@ class _SurahReaderScreenState extends State<SurahReaderScreen> {
                                         _activeVerseId = (_activeVerseId == verse.id) ? null : verse.id;
                                       });
                                       if (_activeVerseId != null) {
-                                        _saveProgress(verse.id);
+                                        // The reading stop is stored as the
+                                        // verse number everywhere else (the flag
+                                        // action, the index, the jump), so the
+                                        // tap path stores it the same way
+                                        // instead of the global ayah id.
+                                        _saveProgress(verse.verseNumber);
                                       }
                                     },
                                     child: Container(
@@ -693,7 +698,8 @@ class _SurahReaderScreenState extends State<SurahReaderScreen> {
                                               child: Row(
                                                 mainAxisSize: MainAxisSize.min,
                                                 children: [
-                                                  Container(
+                                                  Flexible(
+                                                    child: Container(
                                                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                                                     decoration: BoxDecoration(
                                                       color: (isDark ? AppTheme.brightGold : AppTheme.deepGold).withOpacity(0.18),
@@ -712,15 +718,19 @@ class _SurahReaderScreenState extends State<SurahReaderScreen> {
                                                           color: isDark ? AppTheme.brightGold : AppTheme.deepGold,
                                                         ),
                                                         const SizedBox(width: 4),
-                                                        Text(
-                                                          'فاصل القراءة (موضع وقوفك الحالي)',
-                                                          style: TextStyle(
-                                                            fontSize: 11,
-                                                            fontWeight: FontWeight.bold,
-                                                            color: isDark ? AppTheme.brightGold : AppTheme.deepGold,
+                                                        Flexible(
+                                                          child: Text(
+                                                            'فاصل القراءة (موضع وقوفك الحالي)',
+                                                            overflow: TextOverflow.ellipsis,
+                                                            style: TextStyle(
+                                                              fontSize: 11,
+                                                              fontWeight: FontWeight.bold,
+                                                              color: isDark ? AppTheme.brightGold : AppTheme.deepGold,
+                                                            ),
                                                           ),
                                                         ),
                                                       ],
+                                                    ),
                                                     ),
                                                   ),
                                                 ],
