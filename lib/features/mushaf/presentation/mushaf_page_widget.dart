@@ -37,12 +37,15 @@ class _MushafPageWidgetState extends State<MushafPageWidget> {
   static const Color _paperBottomDark = Color(0xFF0F0D09);
   static const Color _frame = Color(0xFFC2A05A);
   static const Color _frameDark = Color(0xFF6D5628);
-  static const Color _ink = Color(0xFF1E2A1D);
-  static const Color _inkDark = Color(0xFFEFE6D0);
+  static const Color _ink = Color(0xFF2B2419);
+  static const Color _inkDark = Color(0xFFF0E7D2);
   static const Color _gold = Color(0xFF8B6A2A);
   static const Color _goldDark = Color(0xFFD9B564);
-  static const Color _green = Color(0xFF0D4A3A);
-  static const Color _greenDark = Color(0xFFB9D6C6);
+  static const Color _green = Color(0xFF2B2419);
+  static const Color _greenDark = Color(0xFFF0E7D2);
+  /// The thin rules a printed page puts under every line of text.
+  static const Color _rule = Color(0xFFD8CDB4);
+  static const Color _ruleDark = Color(0xFF332C20);
 
   final Map<String, TapGestureRecognizer> _recognizers = {};
 
@@ -129,14 +132,32 @@ class _MushafPageWidgetState extends State<MushafPageWidget> {
                 decoration: BoxDecoration(
                   border: Border.all(color: frame.withValues(alpha: 0.55), width: 0.8),
                 ),
-                padding: const EdgeInsets.fromLTRB(8, 5, 8, 4),
+                padding: const EdgeInsets.fromLTRB(8, 5, 8, 2),
                 child: LayoutBuilder(
                   builder: (context, constraints) {
                     final rows = _rows;
-                    final slot = constraints.maxHeight / 15;
+                    final slot = (constraints.maxHeight - 14) / 15;
                     final fontSize = _fitFontSize(rows, constraints.maxWidth);
-                    return Column(
-                      children: _buildSlots(rows, slot, fontSize, ink, gold, green),
+                    return Stack(
+                      children: [
+                        // A ruled page, the way a printed mushaf is set: one
+                        // faint line under every line of text.
+                        Positioned.fill(
+                          child: CustomPaint(
+                            painter: _RuledLines(
+                              slot: slot,
+                              color: dark ? _ruleDark : _rule,
+                            ),
+                          ),
+                        ),
+                        Column(
+                          children: [
+                            ..._buildSlots(rows, slot, fontSize, ink, gold, green),
+                            const Spacer(),
+                            _PageNumber(number: widget.page.page, color: gold),
+                          ],
+                        ),
+                      ],
                     );
                   },
                 ),
@@ -300,13 +321,16 @@ class _MushafPageWidgetState extends State<MushafPageWidget> {
         return Center(
           child: FittedBox(
             fit: BoxFit.scaleDown,
-            child: Text(
-              'بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ',
-              style: TextStyle(
-                fontFamily: 'Amiri Quran',
-                fontSize: fontSize * 1.08,
-                color: green,
-                height: 1.0,
+            child: Text.rich(
+              TextSpan(
+                text: 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ',
+                style: TextStyle(
+                  fontFamily: 'Amiri Quran',
+                  fontSize: fontSize * 1.12,
+                  color: green,
+                  height: 1.0,
+                  decoration: TextDecoration.none,
+                ),
               ),
             ),
           ),
@@ -323,11 +347,18 @@ class _MushafPageWidgetState extends State<MushafPageWidget> {
       child: Row(
         children: [
           Expanded(
-            child: Text(
-              juzLabel,
+            child: Text.rich(
+              TextSpan(
+                text: juzLabel,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontFamily: 'Amiri',
+                  color: ink.withValues(alpha: 0.8),
+                  decoration: TextDecoration.none,
+                ),
+              ),
               textAlign: TextAlign.right,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 11, fontFamily: 'Amiri', color: ink.withValues(alpha: 0.8)),
             ),
           ),
           Container(
@@ -337,22 +368,32 @@ class _MushafPageWidgetState extends State<MushafPageWidget> {
               border: Border.all(color: gold.withValues(alpha: 0.8), width: 0.9),
               borderRadius: BorderRadius.circular(10),
             ),
-            child: Text(
-              toArabicDigits(widget.page.page),
-              style: TextStyle(
-                fontSize: 12,
-                fontFamily: 'Amiri',
-                fontWeight: FontWeight.bold,
-                color: gold,
+            child: Text.rich(
+              TextSpan(
+                text: toArabicDigits(widget.page.page),
+                style: TextStyle(
+                  fontSize: 12,
+                  fontFamily: 'Amiri',
+                  fontWeight: FontWeight.bold,
+                  color: gold,
+                  decoration: TextDecoration.none,
+                ),
               ),
             ),
           ),
           Expanded(
-            child: Text(
-              'سُورَةُ ${surah.name}',
+            child: Text.rich(
+              TextSpan(
+                text: 'سُورَةُ ${surah.name}',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontFamily: 'Amiri',
+                  color: ink.withValues(alpha: 0.8),
+                  decoration: TextDecoration.none,
+                ),
+              ),
               textAlign: TextAlign.left,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 11, fontFamily: 'Amiri', color: ink.withValues(alpha: 0.8)),
             ),
           ),
         ],
@@ -376,47 +417,93 @@ class _SurahBand extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(vertical: 1),
-        decoration: BoxDecoration(
-          border: Border.symmetric(
-            horizontal: BorderSide(color: gold.withValues(alpha: 0.7), width: 0.9),
-          ),
-          gradient: LinearGradient(
-            colors: [
-              gold.withValues(alpha: 0.05),
-              gold.withValues(alpha: 0.18),
-              gold.withValues(alpha: 0.05),
-            ],
-          ),
-        ),
-        child: FittedBox(
+    // The printed page sets the surah name as a title between two rules, with
+    // small ornaments either side, rather than inside a filled band.
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        _OrnamentRule(color: gold.withValues(alpha: 0.75), ornament: gold),
+        const SizedBox(height: 2),
+        FittedBox(
           fit: BoxFit.scaleDown,
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              _Diamond(size: height * 0.22, color: gold.withValues(alpha: 0.85)),
+              _Diamond(size: height * 0.16, color: gold.withValues(alpha: 0.9)),
               const SizedBox(width: 10),
-              Text(
-                'سُورَةُ $name',
-                style: TextStyle(
-                  fontFamily: 'Amiri',
-                  fontWeight: FontWeight.bold,
-                  fontSize: height * 0.42,
-                  color: green,
-                  height: 1.0,
+              Text.rich(
+                TextSpan(
+                  text: 'سُورَةُ $name',
+                  style: TextStyle(
+                    fontFamily: 'Amiri',
+                    fontWeight: FontWeight.bold,
+                    fontSize: height * 0.5,
+                    color: green,
+                    height: 1.0,
+                    decoration: TextDecoration.none,
+                  ),
                 ),
               ),
               const SizedBox(width: 10),
-              _Diamond(size: height * 0.22, color: gold.withValues(alpha: 0.85)),
+              _Diamond(size: height * 0.16, color: gold.withValues(alpha: 0.9)),
             ],
           ),
         ),
+        const SizedBox(height: 2),
+        _OrnamentRule(color: gold.withValues(alpha: 0.75), ornament: gold),
+      ],
+    );
+  }
+}
+
+/// A hairline with a small diamond in its middle, used above and below the
+/// surah title.
+class _OrnamentRule extends StatelessWidget {
+  final Color color;
+  final Color ornament;
+
+  const _OrnamentRule({required this.color, required this.ornament});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 18),
+      child: Row(
+        children: [
+          Expanded(child: Container(height: 0.7, color: color)),
+          const SizedBox(width: 6),
+          _Diamond(size: 3.4, color: ornament),
+          const SizedBox(width: 6),
+          Expanded(child: Container(height: 0.7, color: color)),
+        ],
       ),
     );
   }
+}
+
+/// The faint rules a printed page puts under every line of text.
+class _RuledLines extends CustomPainter {
+  final double slot;
+  final Color color;
+
+  const _RuledLines({required this.slot, required this.color});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (slot <= 0) return;
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 0.7;
+    for (var i = 1; i < 15; i++) {
+      final y = slot * i;
+      if (y >= size.height) break;
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_RuledLines oldDelegate) =>
+      oldDelegate.slot != slot || oldDelegate.color != color;
 }
 
 /// A small gold diamond used as the band ornament. It is drawn rather than
@@ -436,6 +523,34 @@ class _Diamond extends StatelessWidget {
         width: size,
         height: size,
         decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(1)),
+      ),
+    );
+  }
+}
+
+/// The page number set small and centred at the foot of the page.
+class _PageNumber extends StatelessWidget {
+  final int number;
+  final Color color;
+
+  const _PageNumber({required this.number, required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 14,
+      child: Center(
+        child: Text.rich(
+          TextSpan(
+            text: toArabicDigits(number),
+            style: TextStyle(
+              fontFamily: 'Amiri',
+              fontSize: 11,
+              color: color.withValues(alpha: 0.9),
+              decoration: TextDecoration.none,
+            ),
+          ),
+        ),
       ),
     );
   }
