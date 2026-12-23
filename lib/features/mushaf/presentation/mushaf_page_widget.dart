@@ -43,6 +43,10 @@ class _MushafPageWidgetState extends State<MushafPageWidget> {
   static const Color _goldDark = Color(0xFFD9B564);
   static const Color _green = Color(0xFF2B2419);
   static const Color _greenDark = Color(0xFFF0E7D2);
+  /// شريط السورة الملوّن أعلى الصفحة التي تبدأ سورة.
+  static const Color _bandGreen = Color(0xFF14543F);
+  static const Color _bandGreenDark = Color(0xFF123F2F);
+  static const Color _bandInk = Color(0xFFF6ECD2);
   /// The thin rules a printed page puts under every line of text.
   static const Color _rule = Color(0xFFD8CDB4);
   static const Color _ruleDark = Color(0xFF332C20);
@@ -76,6 +80,19 @@ class _MushafPageWidgetState extends State<MushafPageWidget> {
     return widget.index.surahAtPage(widget.page.page);
   }
 
+  /// A page opens a surah when its first text verse is verse one, or when a
+  /// surah row comes before the first text row.
+  bool get _opensSurah {
+    for (final row in widget.page.rows) {
+      if (row.type == MushafRowType.surah) return true;
+      if (row.type == MushafRowType.text && row.tokens.isNotEmpty) {
+        final ayah = int.tryParse(row.tokens.first.verseKey.split(':').last);
+        return ayah == 1;
+      }
+    }
+    return false;
+  }
+
   List<MushafRow> get _rows {
     final rows = widget.page.rows;
     if (widget.page.page != 1) return rows;
@@ -105,7 +122,7 @@ class _MushafPageWidgetState extends State<MushafPageWidget> {
       padding: const EdgeInsets.fromLTRB(8, 2, 8, 6),
       child: Column(
         children: [
-          _buildMarginBar(surah, ink, gold),
+          _buildHeader(surah, ink, gold, dark),
           const SizedBox(height: 3),
           Expanded(
             child: Container(
@@ -315,8 +332,18 @@ class _MushafPageWidgetState extends State<MushafPageWidget> {
   ) {
     switch (row.type) {
       case MushafRowType.surah:
-        final name = widget.index.surahById(row.surahId ?? 1).name;
-        return _SurahBand(name: name, gold: gold, green: green, height: slot);
+        final surahId = row.surahId ?? 1;
+        final name = widget.index.surahById(surahId).name;
+        // A page that opens this surah already names it in the green band at
+        // the head of the page, so the in-flow row is only the divider there.
+        final namedAbove = _opensSurah && surahId == _pageOpeningSurah.id;
+        return _SurahBand(
+          name: name,
+          gold: gold,
+          green: green,
+          height: slot,
+          showName: !namedAbove,
+        );
       case MushafRowType.basmala:
         return Center(
           child: FittedBox(
@@ -340,9 +367,20 @@ class _MushafPageWidgetState extends State<MushafPageWidget> {
     }
   }
 
-  Widget _buildMarginBar(MushafSurahInfo surah, Color ink, Color gold) {
+  /// Top margin: juz and page number on one line, and — on a page that opens
+  /// a surah — the green surah band under it, the way a printed mushaf marks a
+  /// new surah at the head of the page. Mid-surah pages get a quiet
+  /// continuation label instead, so the reader always knows where they are
+  /// without a second title competing with the page's own surah line.
+  Widget _buildHeader(
+    MushafSurahInfo surah,
+    Color ink,
+    Color gold,
+    bool dark,
+  ) {
+    final opens = _opensSurah;
     final juzLabel = 'الجزء ${arabicOrdinal(widget.page.juz)}';
-    return SizedBox(
+    final bar = SizedBox(
       height: 22,
       child: Row(
         children: [
@@ -384,11 +422,11 @@ class _MushafPageWidgetState extends State<MushafPageWidget> {
           Expanded(
             child: Text.rich(
               TextSpan(
-                text: 'سُورَةُ ${surah.name}',
+                text: opens ? '' : 'تَتِمَّةُ سُورَةِ ${surah.name}',
                 style: TextStyle(
-                  fontSize: 11,
+                  fontSize: 10.5,
                   fontFamily: 'Amiri',
-                  color: ink.withValues(alpha: 0.8),
+                  color: ink.withValues(alpha: 0.62),
                   decoration: TextDecoration.none,
                 ),
               ),
@@ -399,6 +437,60 @@ class _MushafPageWidgetState extends State<MushafPageWidget> {
         ],
       ),
     );
+
+    if (!opens) return bar;
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        bar,
+        const SizedBox(height: 2),
+        Container(
+          height: 21,
+          margin: const EdgeInsets.symmetric(horizontal: 2),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: dark
+                  ? const [_bandGreenDark, Color(0xFF0C2E22)]
+                  : const [_bandGreen, Color(0xFF0E4130)],
+            ),
+            borderRadius: BorderRadius.circular(3),
+            border: Border.all(
+              color: gold.withValues(alpha: dark ? 0.55 : 0.45),
+              width: 0.8,
+            ),
+          ),
+          alignment: Alignment.center,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                _Diamond(size: 3.4, color: gold.withValues(alpha: 0.85)),
+                const SizedBox(width: 8),
+                Text.rich(
+                  TextSpan(
+                    text: 'سُورَةُ ${surah.name}',
+                    style: const TextStyle(
+                      fontFamily: 'Amiri',
+                      fontWeight: FontWeight.bold,
+                      fontSize: 12,
+                      color: _bandInk,
+                      height: 1.0,
+                      decoration: TextDecoration.none,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                _Diamond(size: 3.4, color: gold.withValues(alpha: 0.85)),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
   }
 }
 
@@ -407,12 +499,14 @@ class _SurahBand extends StatelessWidget {
   final Color gold;
   final Color green;
   final double height;
+  final bool showName;
 
   const _SurahBand({
     required this.name,
     required this.gold,
     required this.green,
     required this.height,
+    this.showName = true,
   });
 
   @override
@@ -430,21 +524,24 @@ class _SurahBand extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               _Diamond(size: height * 0.16, color: gold.withValues(alpha: 0.9)),
-              const SizedBox(width: 10),
-              Text.rich(
-                TextSpan(
-                  text: 'سُورَةُ $name',
-                  style: TextStyle(
-                    fontFamily: 'Amiri',
-                    fontWeight: FontWeight.bold,
-                    fontSize: height * 0.5,
-                    color: green,
-                    height: 1.0,
-                    decoration: TextDecoration.none,
+              if (showName) ...[
+                const SizedBox(width: 10),
+                Text.rich(
+                  TextSpan(
+                    text: 'سُورَةُ $name',
+                    style: TextStyle(
+                      fontFamily: 'Amiri',
+                      fontWeight: FontWeight.bold,
+                      fontSize: height * 0.5,
+                      color: green,
+                      height: 1.0,
+                      decoration: TextDecoration.none,
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 10),
+                const SizedBox(width: 10),
+              ] else
+                const SizedBox(width: 26),
               _Diamond(size: height * 0.16, color: gold.withValues(alpha: 0.9)),
             ],
           ),
